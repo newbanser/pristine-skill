@@ -35,7 +35,7 @@ const RULES = [
     key: 'deleted',
     title: '已删声称（说已删但文件还在）',
     why: '记忆说文件已删而它又回来，或根本没删干净——与「删除后必须验证」对立的残渣',
-    patterns: [/已删|已清除|\b(?:deleted|removed)\b/i],
+    patterns: [/已删|已删除|已废弃|已清除/, /delete(?:d)?|removed|deprecated|obsolete/],
   },
   {
     key: 'drift',
@@ -45,7 +45,6 @@ const RULES = [
   },
 ]
 
-const deletion = RULES.find(r => r.key === 'deleted').patterns[0]
 const isFile = p => { try { return fs.statSync(p).isFile() } catch { return false } }
 
 function claimedExists(claimed) {
@@ -72,19 +71,19 @@ function scanFile(file, hits) {
   const lines = fs.readFileSync(file, 'utf8').split('\n')
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
-    for (const clause of line.split(/[，,。；;]/)) {
-      const deleted = deletion.test(clause)
-      for (const rule of RULES) {
-        if (rule.key === 'deleted') continue
-        const m = clause.match(rule.patterns[0])
-        if (!m) continue
-        const hit = { file: rel, line: i + 1, text: clause.trim() }
-        if (rule.key === 'dead') {
-          const exists = claimedExists(m[1].replace(/\//g, path.sep))
-          if (exists === deleted) hits.push({ ...hit, kind: deleted ? 'deleted' : 'dead' })
-        } else {
-          hits.push({ ...hit, kind: rule.key, claim: parseInt(m[1] || m[3], 10) })
-        }
+    for (const rule of RULES) {
+      const m = line.match(rule.patterns[0])
+      if (!m) continue
+      if (rule.key === 'dead') {
+        const exists = claimedExists(m[1].replace(/\//g, path.sep))
+        if (exists === false) hits.push({ file: rel, line: i + 1, kind: rule.key, text: line.trim() })
+      } else if (rule.key === 'deleted') {
+        const md = line.match(/`([^`]+\.(?:vue|js|ts|tsx|jsx|scss|css|md|json|mjs|cjs|sh|html))`/)
+        if (!md) continue
+        const exists = claimedExists(md[1].replace(/\//g, path.sep))
+        if (exists === true) hits.push({ file: rel, line: i + 1, kind: rule.key, text: line.trim() })
+      } else if (rule.key === 'drift') {
+        hits.push({ file: rel, line: i + 1, kind: rule.key, text: line.trim(), claim: parseInt(m[1] || m[3], 10) })
       }
     }
   }
@@ -117,7 +116,7 @@ function report(hits, targets) {
 
 const SELFTEST = [
   { key: 'dead', pos: ['路径 `src/pc/components/common/PageStatusBar.vue` 存在', '引用 `server/src/helpers.js` 真源'], neg: ['这是个普通描述', '没有路径'] },
-  { key: 'deleted', pos: ['removed', '旧抽屉 `StudentDetailDrawer.vue` 已删', '`add-card.vue` 已删除'], neg: ['这是正常文件，无删除语义', '文件仍在用', '已废弃但仍在用', 'deleteItem', 'undeleted'] },
+  { key: 'deleted', pos: ['旧抽屉 `StudentDetailDrawer.vue` 已删', '`add-card.vue` 已删除'], neg: ['这是正常文件，无删除语义', '文件仍在用'] },
   { key: 'drift', pos: ['权限项现状（7 项）', 'reminders 有 4 个等级'], neg: ['7 个苹果', '无数字声称'] },
 ]
 

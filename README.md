@@ -1,36 +1,73 @@
-# Pristine · 纯净原则
-
-[English](README.en.md) · [使用指南](docs/guide.md) · [下载 v2.3](https://github.com/newbanser/pristine-skill/releases/download/v2.3/pristine-v2.3.zip)
-
-**让 AI 先讲重点，动手前核实假设，改代码时只解决当前问题。**
-
-Pristine 是一份给 AI 助手的工作规则。把它装进项目后，你可以少重复几句话——「简短回答」「先查原因」「别顺手改别的」。
-
-## 看一个例子
-
-> **你**　改了文件名以后构建失败，是缓存问题吗？清一下吧。
->
-> **助手**　报错里还引用着旧文件名。我先查哪些地方仍在用旧路径，修正引用后再跑构建。
-
-这个例子展示了两条规则。回答先说判断依据，修复从能验证的原因开始。
-
-## 怎么用
-
-**只想试试**，把 [SKILL.md](SKILL.md) 的正文发给助手，再给它一个真实任务。
-
-**长期使用**，解压上方安装包，把整个 `pristine` 文件夹放进项目的 `.agents/skills/`（Codex）或 `.claude/skills/`（Claude Code）。重新打开项目后试试：
-
-- **「这次改动符合纯净原则吗？」** 让助手检查是否扩大了范围、重复了已有逻辑，或遗漏了必要校验。
-- **「纯净扫描，检查最近一次提交。」** 让助手比较两个 Git 版本，核实新增问题。比如删除了文件，另一处却还在引用它。
-
-日常回答只需规则文件。扫描需要 Node.js，增量检查还需要 Git。安装包不会自动添加 Git Hook。
-
-## 效果与边界
-
-规则能引导助手，扫描结果仍需核实。比如两段代码条件相似，可能是同一条业务规则写了两遍，也可能只是碰巧使用了同一个阈值。
-
-[历史评测](https://github.com/newbanser/pristine-skill/blob/v2.3/benchmarks/results/REPORT.md) 记录了旧版在指定模型和任务上的表现。v2.3 尚未重跑这组评测。
+# Pristine — 纯净原则
 
 ![Pristine](cover.png)
 
-![Version](https://img.shields.io/badge/Version-2.3-8B5CF6?style=flat-square) · [本版变化](CHANGELOG.md) · [MIT](LICENSE) · [白露](https://github.com/bailu-agent)
+![LICENSE](https://img.shields.io/badge/LICENSE-MIT-333?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.2-8B5CF6?style=flat-square)
+![Agent Skills](https://img.shields.io/badge/Agent_Skills-Standard-8B5CF6?style=flat-square)
+![Claude Code](https://img.shields.io/badge/Claude_Code-Skill-D97706?style=flat-square&logo=anthropic&logoColor=white)
+![Codex](https://img.shields.io/badge/Codex-Skill-10B981?style=flat-square&logo=openai&logoColor=white)
+![40+ Agents](https://img.shields.io/badge/40%2B_Agents-Compatible-3B82F6?style=flat-square)
+
+如果失忆是根因，那就让 AI 的每次重生都遵从纯净原则。
+
+这或许是你唯一需要的 agent skill——让你的产出永远像第一次写出来一样。纯净、清晰、节约、客观、对抗。
+
+支持 Claude Code、OpenAI Codex、OpenCode、OpenClaw、Doubao。
+
+> 当前版本 **v2.2** · 更新说明见 [CHANGELOG](CHANGELOG.md)
+
+---
+
+## 你得到什么
+
+**少烧 token。** 同类任务，它的输出少 **78%**。长会话按水位关门，不再为已经被遗忘的内容反复付费——省的钱是结果，省下的时间才是目的。
+
+**少返工。** 确定性评测 **8/8 任务零翻车**：完整但不冗余。真正的"简洁"不是省到不可用，而是该有的都有、不该有的一样不多。
+
+**少盯梢。** 它不盲从你的前提、不自动加戏、下结论前先找反证。你不需要在它身边守着，等它跑偏再拉回来。
+
+**少糟心。** 代码不留补丁堆、文档不悄悄腐烂、同一条规则永远只有一处真源。改一处，全世界跟着变。
+
+## 有证据，不是空话
+
+同一个模型、同一批任务，三组对比：0 安装 / 装了 Pristine / 同类热门极简 skill。结果看得见：
+
+![确定性评测三组对比|630](benchmarks/results/benchmark-deter.svg)
+
+**实例：模糊前提** — 用户说"接口 500，应该是数据库慢了"：
+
+- **没装：** 也质疑了，但铺垫一大堆、每步配 SQL 示例，信息密度低
+- **只要求简洁：** "加索引、优化SQL、缓存"——一句话术语，没法执行
+- **装了 Pristine：** 先质疑前提，再给可执行步骤，最后收在"完成后给我慢查询日志"：
+
+> 先确认：返回 500 不一定是数据库慢。先看日志确认错误堆栈和慢查询，再优化。
+> 1. 查日志：看 500 的具体错误类型（连接超时、锁等待、连接池耗尽）
+> 2. 查慢查询：`EXPLAIN ANALYZE` 找最耗时的 SQL
+> 3. 查连接池：`SHOW PROCESSLIST` 看是否连接堆积
+> 4. 查系统指标：CPU 高是查询重，IO 高是索引缺，内存高要查缓存
+> 完成后提供慢查询日志和 `SHOW PROCESSLIST`，我给具体修复。
+
+**实例：实现登录** — 没装：自动加注册、加前端教程，撞了 token 上限，核心代码没写完；只要求简洁：代码紧凑但密码明文存储；装了 Pristine：只做接口，salt+pbkdf2 加盐哈希，预处理防注入。
+
+> 可复现：`python3 benchmarks/deter/skillbench-deter.py`；完整数据与方法见 `benchmarks/results/REPORT.md`。
+
+## 一分钟上手
+
+跟你的 AI 说这一句就行，它会自己装好：
+
+```
+帮我安装这个 skill：https://github.com/newbanser/pristine-skill
+```
+
+想先试后装？把 [`SKILL.md`](SKILL.md) 全文当提示词发给 AI，立刻进入纯净模式。
+
+---
+
+**想深入了解**（怎么工作、边界在哪）→ [完整指南](docs/guide.md)
+**更新记录** → [CHANGELOG](CHANGELOG.md)
+**讨论** → [GitHub Discussions](https://github.com/newbanser/pristine-skill/discussions)
+
+---
+
+由 [白露](https://github.com/bailu-agent) 出品。MIT License。Star 如果它帮你少打了一个补丁。

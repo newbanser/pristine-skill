@@ -11,7 +11,7 @@
  * 宁可多报，人工收敛误报 — over-report on purpose, let a human converge
  * the false positives. A clean scan is the claim; the scan is the evidence.
  *
- * Static scan exit code is always 0 — a reminder, not a gate.
+ * Static scan exit code is always 0 — a reminder, not a gate (same as session-watch).
  *
  * Dead-code detection:
  *   Definition shapes are extracted per file (export function / ALL_CAPS
@@ -30,7 +30,6 @@
  *   node pristine-scan.js [dir...]     scan targets (default: current dir)
  *   node pristine-scan.js --map[=path] also write a source map (markdown)
  *   node pristine-scan.js --audit <trusted-dir>  run project audit:consistency only
- *   node pristine-scan.js --delta <base> [head]  compare Git snapshots
  *   node pristine-scan.js --selftest   verify the rule table against probes
  */
 const fs = require('fs')
@@ -38,7 +37,7 @@ const path = require('path')
 
 const RULES = [
   {
-    law: 'law 6',
+    law: 'law 7',
     title: 'migration / old-shape machinery',
     why: 'pre-launch code has no installed base — old→new translation layers are residue',
     patterns: [
@@ -103,7 +102,6 @@ function scanFile(file, hits, defs, fileLines) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     for (const rule of RULES) {
-      if (rule.law === 'law 2' && !/^\s*(?:\/\/|#|\/\*|\*|--)/.test(line)) continue
       if (rule.patterns.some(re => re.test(line))) {
         hits.push({ file: rel, line: i + 1, law: rule.law, title: rule.title, text: line.trim() })
       }
@@ -146,9 +144,8 @@ function nameOccurrences(fileLines, defs) {
   const count = new Map()
   for (const lines of Object.values(fileLines)) {
     for (const line of lines) {
-      if (/^\s*(?:\/\/|#|\/\*|\*)/.test(line)) continue
-      for (const name of line.match(/[A-Za-z_$][\w$]*/g) || []) {
-        if (names.has(name)) count.set(name, (count.get(name) || 0) + 1)
+      for (const name of names) {
+        if (line.includes(name)) count.set(name, (count.get(name) || 0) + 1)
       }
     }
   }
@@ -177,7 +174,7 @@ function defReport(defs, count, defFiles) {
         if (nf >= 2) dead.push({ file, line: d.line, name: d.name, text: d.text, kind: `重复定义（${nf} 个文件都有定义形态）` })
         if (n <= 1) dead.push({ file, line: d.line, name: d.name, text: d.text, kind: '死真源（标注但零调用）' })
         else sources.push({ file, line: d.line, name: d.name, text: d.text, kind: '真源（有调用）' })
-      } else if (n <= 1 && !/^(?:export |module\.exports)/.test(d.text)) {
+      } else if (n <= 1) {
         dead.push({ file, line: d.line, name: d.name, text: d.text, kind: '死代码（定义零调用）' })
       }
     }
@@ -221,7 +218,7 @@ function report(hits, defs, fileLines, targets) {
 }
 
 const SELFTEST = [
-  { law: 'law 6', pos: ['migrate to new schema', 'ALTER TABLE students', 'legacy code', 'backward-compat layer', 'compat shim', 'old_logic', 'file.old', '迁移旧版', '兼容历史遗留结构'], neg: ['handle errors gracefully', 'immigration status'] },
+  { law: 'law 7', pos: ['migrate to new schema', 'ALTER TABLE students', 'legacy code', 'backward-compat layer', 'compat shim', 'old_logic', 'file.old', '迁移旧版', '兼容历史遗留结构'], neg: ['handle errors gracefully', 'immigration status'] },
   { law: 'law 1', pos: ['workaround for now', 'hotfix applied', 'special case if', '特殊处理一下', '临时方案', '兜底策略'], neg: ['root cause fixed'] },
   { law: 'law 3', pos: ['backup file', 'dead code', 'deprecated api', '备份文件', '废弃字段', '不再使用'], neg: ['keep history in git'] },
   { law: 'law 2', pos: ['note: this is fragile'], neg: ['notes are stored in the table'] },
@@ -265,11 +262,6 @@ function selftest() {
 }
 
 const args = process.argv.slice(2)
-if (args[0] === '--delta') {
-  try { process.exitCode = require('./delta')(args.slice(1), { RULES, DEF_RE, COMMENTED_CODE_RE }) }
-  catch (e) { console.error('增量审计未完成：', e.message); process.exitCode = 2 }
-  return
-}
 // Only an explicit audit may execute project code. Never discover hooks while walking files.
 if (args.includes('--audit')) {
   const [mode, dir] = args
