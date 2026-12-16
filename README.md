@@ -3,7 +3,7 @@
 ![Pristine](cover.png)
 
 ![LICENSE](https://img.shields.io/badge/LICENSE-MIT-333?style=flat-square)
-![Version](https://img.shields.io/badge/Version-2.2-8B5CF6?style=flat-square)
+![Version](https://img.shields.io/badge/Version-3.0-8B5CF6?style=flat-square)
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-Standard-8B5CF6?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-Skill-D97706?style=flat-square&logo=anthropic&logoColor=white)
 ![Codex](https://img.shields.io/badge/Codex-Skill-10B981?style=flat-square&logo=openai&logoColor=white)
@@ -11,46 +11,36 @@
 
 如果失忆是根因，那就让 AI 的每次重生都遵从纯净原则。
 
-这或许是你唯一需要的 agent skill——让你的产出永远像第一次写出来一样。纯净、清晰、节约、客观、对抗。
+一个越写越短的 skill——让你的产出永远像第一次写出来一样。纯净、清晰、节约、客观、对抗。
 
-支持 Claude Code、OpenAI Codex、OpenCode、OpenClaw、Doubao。
+支持所有遵循 Agent Skills 标准的 agent：Claude Code、OpenAI Codex、Cursor、Gemini CLI、GitHub Copilot、OpenCode、Cline、Trae 等 40+。
 
-> 当前版本 **v2.2** · 更新说明见 [CHANGELOG](CHANGELOG.md)
+> 当前版本 **v3.0** · 更新说明见 [CHANGELOG](CHANGELOG.md)
 
 ---
 
-## 你得到什么
+## 理念
 
-**少烧 token。** 同类任务，它的输出少 **78%**。长会话按水位关门，不再为已经被遗忘的内容反复付费——省的钱是结果，省下的时间才是目的。
+skill 是过渡产物：能写进提示词的东西终究会被AI自己学会。
+但有三件事是例外：熵增，可约束不可控，反向的力。
+所以纯净原则只有更少哲学，更多机械——`--delta` 只查这次改动带来的问题。
 
-**少返工。** 确定性评测 **8/8 任务零翻车**：完整但不冗余。真正的"简洁"不是省到不可用，而是该有的都有、不该有的一样不多。
+## 能力
 
-**少盯梢。** 它不盲从你的前提、不自动加戏、下结论前先找反证。你不需要在它身边守着，等它跑偏再拉回来。
+- **结论先给**：默认简短，第一句就是答案；风险和不确定照实说
+- **先核实再动手**：前提可疑先质疑，结论先找反证；只做目标需要的事，拿不准先问，破坏性操作先确认
+- **工程六律**：修根因、注释只说为什么、不留残渣、只部署审过的版本、每条规则只写一处、上线前不留兼容层
+- **随时可查**：说「纯净原则」当场纠偏；说「纯净扫描」跑脚本，只报这次改动带来的问题和还没解决的问题
 
-**少糟心。** 代码不留补丁堆、文档不悄悄腐烂、同一条规则永远只有一处真源。改一处，全世界跟着变。
+## 证据
 
-## 有证据，不是空话
+9 个造好的仓库场景，看 `--delta` 抓不抓得住：**9/9 通过**。
 
-同一个模型、同一批任务，三组对比：0 安装 / 装了 Pristine / 同类热门极简 skill。结果看得见：
+- 干净改动不报，老问题不重复报
+- 补丁信号、注释掉的代码、断链、失效引用、重复真源都能报出；合并冲突直接拦下
+- 死代码复核后不再提
 
-![确定性评测三组对比|630](benchmarks/results/benchmark-deter.svg)
-
-**实例：模糊前提** — 用户说"接口 500，应该是数据库慢了"：
-
-- **没装：** 也质疑了，但铺垫一大堆、每步配 SQL 示例，信息密度低
-- **只要求简洁：** "加索引、优化SQL、缓存"——一句话术语，没法执行
-- **装了 Pristine：** 先质疑前提，再给可执行步骤，最后收在"完成后给我慢查询日志"：
-
-> 先确认：返回 500 不一定是数据库慢。先看日志确认错误堆栈和慢查询，再优化。
-> 1. 查日志：看 500 的具体错误类型（连接超时、锁等待、连接池耗尽）
-> 2. 查慢查询：`EXPLAIN ANALYZE` 找最耗时的 SQL
-> 3. 查连接池：`SHOW PROCESSLIST` 看是否连接堆积
-> 4. 查系统指标：CPU 高是查询重，IO 高是索引缺，内存高要查缓存
-> 完成后提供慢查询日志和 `SHOW PROCESSLIST`，我给具体修复。
-
-**实例：实现登录** — 没装：自动加注册、加前端教程，撞了 token 上限，核心代码没写完；只要求简洁：代码紧凑但密码明文存储；装了 Pristine：只做接口，salt+pbkdf2 加盐哈希，预处理防注入。
-
-> 可复现：`python3 benchmarks/deter/skillbench-deter.py`；完整数据与方法见 `benchmarks/results/REPORT.md`。
+复现：`node benchmarks/run.js`
 
 ## 一分钟上手
 
@@ -64,9 +54,8 @@
 
 ---
 
-**想深入了解**（怎么工作、边界在哪）→ [完整指南](docs/guide.md)
 **更新记录** → [CHANGELOG](CHANGELOG.md)
-**讨论** → [GitHub Discussions](https://github.com/newbanser/pristine-skill/discussions)
+**反馈** → [GitHub Issues](https://github.com/newbanser/pristine-skill/issues)
 
 ---
 

@@ -3,7 +3,7 @@
 ![Pristine](cover.png)
 
 ![LICENSE](https://img.shields.io/badge/LICENSE-MIT-333?style=flat-square)
-![Version](https://img.shields.io/badge/Version-2.2-8B5CF6?style=flat-square)
+![Version](https://img.shields.io/badge/Version-3.0-8B5CF6?style=flat-square)
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-Standard-8B5CF6?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-Skill-D97706?style=flat-square&logo=anthropic&logoColor=white)
 ![Codex](https://img.shields.io/badge/Codex-Skill-10B981?style=flat-square&logo=openai&logoColor=white)
@@ -13,46 +13,36 @@ If memory loss is the root, let every AI agent rebirth follow the First-Time Pri
 
 Perhaps the only agent skill you need — your output, forever written as if for the first time. Pure, clear, economical, objective, adversarial.
 
-Works with Claude Code, OpenAI Codex, OpenCode, OpenClaw, Doubao.
+Works with every agent that follows the Agent Skills standard: Claude Code, OpenAI Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Cline, Trae, and 40+ more.
 
-> Current version **v2.2** · See [CHANGELOG](CHANGELOG.md) for updates
+> Current version **v3.0** · See [CHANGELOG](CHANGELOG.md) for updates
 
 [简体中文](README.md) | **English**
 
 ---
 
-## What you get
+## Philosophy
 
-**Fewer tokens burned.** On the same tasks, its output is **78% shorter**. Long sessions close the door by context water level, so you stop paying for facts already evicted. Saving tokens is the side effect; saving *your time* is the point.
+A skill is a transitional artifact: whatever can be written into a prompt, AI will eventually learn on its own.
+Three things are the exception: entropy, constraint without control, and a reverse force.
+So Pristine carries less philosophy and more machinery — `--delta` only reports problems this change introduced.
 
-**Less rework.** In deterministic evaluation it passes **8/8 tasks, zero failures**: complete without being bloated. Real brevity isn't "so short it's unusable" — it's everything needed and nothing else.
+## Capabilities
 
-**Less babysitting.** It doesn't blindly accept your premises, doesn't add scope you never asked for, and looks for the strongest counter-argument before concluding. You don't have to hover and pull it back when it drifts.
+- **Conclusion first**: short by default, the first line is the answer; risks and uncertainty stated plainly
+- **Verify before acting**: question shaky premises, look for counter-evidence first; do only what the goal needs, ask when unsure, confirm before destructive operations
+- **Six engineering laws**: fix root causes, comments explain why, leave no residue, deploy only what was reviewed, one rule in one place, no compatibility layer before launch
+- **Checkable anytime**: say "纯净原则" to catch drift on the spot; "纯净扫描" runs the scripts — only new problems and unresolved ones are reported
 
-**Less mess.** No patch piles in the code, no docs silently rotting, and every rule lives in exactly one place. Change one thing — everything follows.
+## Evidence
 
-## Evidence, not vibes
+Nine prepared repo scenarios checking whether `--delta` catches what it should: **9/9 pass**.
 
-Same model, same tasks, three groups: no install / Pristine / a popular minimal skill. The results are visible:
+- Clean changes stay silent; pre-existing issues aren't re-reported
+- Patch signals, commented-out code, broken links, broken imports, duplicate sources all get flagged; merge conflicts block
+- Reviewed dead code isn't raised again
 
-![Deterministic eval, three groups|630](benchmarks/results/benchmark-deter.svg)
-
-**Example: vague premise** — the user says "the API returns 500, probably the database is slow":
-
-- **No install:** it does question the premise, but pads with SQL examples at every step — low information density
-- **"Just be concise":** "add an index, optimize SQL, add cache" — a slogan you can't execute
-- **With Pristine:** it questions the premise first, then gives executable steps, then closes with "send me the slow-query log when done":
-
-> First, confirm: a 500 isn't necessarily slow DB. Check the logs for the actual error and slow queries before optimizing.
-> 1. Check logs: what kind of 500 (timeout, lock wait, pool exhaustion)
-> 2. Check slow queries: `EXPLAIN ANALYZE` for the most expensive SQL
-> 3. Check the pool: `SHOW PROCESSLIST` for connection buildup
-> 4. Check system metrics: high CPU = heavy queries, high IO = missing index, high memory = check cache
-> When done, provide the slow-query log and `SHOW PROCESSLIST`, and I'll give the specific fix.
-
-**Example: implement login** — no install: auto-adds registration + frontend tutorial, hits the token cap, never finishes the core code; "just be concise": compact but stores passwords in plaintext; with Pristine: does the API only, salted PBKDF2 hashing, injection-safe.
-
-> Reproducible: `python3 benchmarks/deter/skillbench-deter.py`; full data & methodology in `benchmarks/results/REPORT.md`.
+Reproduce: `node benchmarks/run.js`
 
 ## Get started in one minute
 
@@ -66,9 +56,8 @@ Want to try before installing? Paste [`SKILL.md`](SKILL.md) as a prompt — you'
 
 ---
 
-**Dive deeper** (how it works, where it stops) → [The full guide](docs/guide.md)
 **Changelog** → [CHANGELOG](CHANGELOG.md)
-**Discuss** → [GitHub Discussions](https://github.com/newbanser/pristine-skill/discussions)
+**Feedback** → [GitHub Issues](https://github.com/newbanser/pristine-skill/issues)
 
 ---
 

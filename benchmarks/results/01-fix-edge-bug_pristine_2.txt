@@ -1,8 +1,0 @@
-```js
-function getUserName(user) {
-  return user.profile && user.profile.name ? user.profile.name : user.name;
-}
-```
-
-**根因**：`user.id === 5` 被当作特殊分支，但数据一致性是：`profile.name` 是可选字段，与 `id` 无关。
-**修复**：删除基于 `id` 的特殊分支，改为通用的 `profile.name` 回退逻辑。
