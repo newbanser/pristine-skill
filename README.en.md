@@ -1,5 +1,7 @@
 # Pristine — The First-Time Principle
 
+[简体中文](README.md) | **English**
+
 ![Pristine](cover.png)
 
 ![LICENSE](https://img.shields.io/badge/LICENSE-MIT-333?style=flat-square)
@@ -17,8 +19,6 @@ Works with every agent that follows the Agent Skills standard: Claude Code, Open
 
 > Current version **v3.0** · See [CHANGELOG](CHANGELOG.md) for updates
 
-[简体中文](README.md) | **English**
-
 ---
 
 ## Philosophy
@@ -26,6 +26,16 @@ Works with every agent that follows the Agent Skills standard: Claude Code, Open
 A skill is a transitional artifact: whatever can be written into a prompt, AI will eventually learn on its own.
 Three things are the exception: entropy, constraint without control, and a reverse force.
 So Pristine carries less philosophy and more machinery — `--delta` only reports problems this change introduced.
+
+## Goal
+
+Keep AI-written software evolving without letting it deteriorate with each iteration.
+
+We want to answer one question.
+
+**Did this change make the codebase cleaner or more tangled?**
+
+We started by guiding how AI works. Now we review what it produces. Our goal is to detect, track and prevent the buildup of disorder in software.
 
 ## Capabilities
 
