@@ -11,7 +11,7 @@
  * 宁可多报，人工收敛误报 — over-report on purpose, let a human converge
  * the false positives. A clean scan is the claim; the scan is the evidence.
  *
- * Exit code is always 0 — a reminder, not a gate (same as session-watch).
+ * Static scan exit code is always 0 — a reminder, not a gate (same as session-watch).
  *
  * Dead-code detection:
  *   Definition shapes are extracted per file (export function / ALL_CAPS
@@ -29,6 +29,7 @@
  * Usage:
  *   node pristine-scan.js [dir...]     scan targets (default: current dir)
  *   node pristine-scan.js --map[=path] also write a source map (markdown)
+ *   node pristine-scan.js --audit <trusted-dir>  run project audit:consistency only
  *   node pristine-scan.js --selftest   verify the rule table against probes
  */
 const fs = require('fs')
@@ -261,6 +262,25 @@ function selftest() {
 }
 
 const args = process.argv.slice(2)
+// Only an explicit audit may execute project code. Never discover hooks while walking files.
+if (args.includes('--audit')) {
+  const [mode, dir] = args
+  if (mode !== '--audit' || args.length !== 2 || !dir || dir.startsWith('-')) {
+    console.error('Usage: node pristine-scan.js --audit <trusted-project-dir>')
+    process.exit(2)
+  }
+  const cwd = path.resolve(dir)
+  const manifest = path.join(cwd, 'package.json')
+  if (!fs.existsSync(manifest) || !JSON.parse(fs.readFileSync(manifest, 'utf8')).scripts?.['audit:consistency']?.trim()) {
+    console.error('Missing audit:consistency in ' + manifest)
+    process.exit(2)
+  }
+  const result = require('node:child_process').spawnSync('npm', ['run', 'audit:consistency'], {
+    cwd, stdio: 'inherit', shell: process.platform === 'win32'
+  })
+  if (result.error || result.signal) console.error(result.error || result.signal)
+  process.exit(result.status ?? 1)
+}
 if (args.includes('--selftest')) selftest()
 
 const mapIdx = args.findIndex(a => a.startsWith('--map'))

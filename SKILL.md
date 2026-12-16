@@ -67,6 +67,7 @@ version: 2.2
 - **记忆条目**：指向文件和值，不重述内容。
 - **机械兜底**：被要求扫描时跑脚本，以输出为准，故意多报人工收敛——
   - `node scripts/pristine-scan.js <dir>` 残渣/死代码/SOURCE 核销
+  - `node scripts/pristine-scan.js --audit <可信项目目录>` 单独执行项目的 `npm run audit:consistency`，失败返回非零。仅用于可信代码，普通扫描不会执行项目脚本。
   - `node scripts/memory-scan.js <mem> <repo>` 记忆漂移
 
 ## 触发词
