@@ -1,0 +1,52 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { execFileSync, spawnSync } = require('node:child_process')
+
+test('compare pushed trees without editing or executing the checkout', t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pristine-'))
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
+  const git = (...args) => execFileSync('git', ['-c','core.hooksPath=/dev/null',
+    '-c','user.name=fixture','-c','user.email=test@example.invalid','-c','commit.gpgsign=false',...args], { cwd })
+  const write = (file, text) => fs.writeFileSync(path.join(cwd, file), text)
+  function commit() {
+    git('add','.')
+    git('commit','-qm','fixture')
+    return git('rev-parse','HEAD').toString().trim()
+  }
+  function check(a,b,status = 0) {
+    const r = spawnSync(process.execPath, [path.resolve(__dirname,'../scripts/pristine-scan.js'),'--delta',a,b], { cwd, encoding:'utf8' })
+    assert.equal(r.status, status, r.stderr + r.stdout)
+    return r.stdout
+  }
+  git('init','-q')
+  const body = Array.from({length:6}, (_,i) => 'result.push(calculateTotal(input, ' + i + '))').join('\n')
+  write('a.js', "// SOURCE: refund\nexport function refundTotal() {\nif (age > 12 && cost >= 100) {\n" + body + "\n}\n}")
+  write('main.js', "import {refundTotal} from './a.js'\n// hotfix\nrefundTotal()")
+  write('说明.md','[参考](./a.js)')
+  const base = commit()
+  write('b.js', "// SOURCE: refund\nexport function refundTotal() {\nif (years > 12 && price >= 100) {\n" + body + "\n}\n}\nfunction lonely() {}")
+  const next = commit()
+  const out = check(base,next)
+  for (const kind of ['重复真源','重复代码','同名定义','相似业务条件','疑似未引用']) assert.match(out,new RegExp(kind))
+  assert.doesNotMatch(out,/hotfix|patch-pile/)
+  const id = out.match(/复核 (\w+) 疑似未引用/)[1]
+  write('.pristine-reviewed', id + ' external callback')
+  const reviewed = commit()
+  assert.doesNotMatch(check(base,reviewed),/疑似未引用/)
+  fs.unlinkSync(path.join(cwd,'a.js'))
+  const removed = commit()
+  const refs = check(reviewed,removed)
+  assert.match(refs,/相对引用失效/)
+  assert.match(refs,/文档断链/)
+  write('package.json','{')
+  write('bad.js','<<<<<<< HEAD\na\n=======\nb\n>>>>>>> other')
+  const bad = commit()
+  write('package.json','{}')
+  assert.match(check(removed,bad,1),/2 项拦截/)
+  assert.match(check(bad,bad),/0 项拦截，0 项待复核/)
+  assert.match(check('EMPTY',next),/patch-pile/)
+  check('unknown-ref',next,2)
+})

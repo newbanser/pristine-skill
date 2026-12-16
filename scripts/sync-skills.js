@@ -32,9 +32,9 @@ const SKILL_REL = path.join('.claude', 'skills', 'pristine')
 const FILES = [
   'SKILL.md',
   'README.md',
+  path.join('scripts', 'delta.js'),
   path.join('scripts', 'memory-scan.js'),
   path.join('scripts', 'pristine-scan.js'),
-  path.join('scripts', 'session-watch.js'),
 ]
 
 const md5 = (f) => crypto.createHash('md5').update(fs.readFileSync(f)).digest('hex')

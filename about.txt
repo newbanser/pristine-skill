@@ -1,1 +1,1 @@
-Perhaps the only agent skill you need: if memory loss is the root, let every AI agent rebirth follow the First-Time Principle. That's all.
+纯净原则 · 让 AI 先讲重点、验证假设、少改无关代码。A skill for concise answers, focused fixes and optional Git checks.
