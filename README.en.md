@@ -52,7 +52,7 @@ Nine prepared repo scenarios checking whether `--delta` catches what it should: 
 - Patch signals, commented-out code, broken links, broken imports, duplicate sources all get flagged; merge conflicts block
 - Reviewed dead code isn't raised again
 
-Reproduce: `node benchmarks/run.js`
+Reproduce: `node --test tests/benchmark.test.js`
 
 ## Get started in one minute
 

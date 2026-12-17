@@ -52,7 +52,7 @@ skill 是过渡产物：能写进提示词的东西终究会被AI自己学会。
 - 补丁信号、注释掉的代码、断链、失效引用、重复真源都能报出；合并冲突直接拦下
 - 死代码复核后不再提
 
-复现：`node benchmarks/run.js`
+复现：`node --test tests/benchmark.test.js`
 
 ## 一分钟上手
 

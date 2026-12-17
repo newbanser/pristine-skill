@@ -67,6 +67,16 @@ function inspect({ paths, files }, { RULES, DEF_RE, COMMENTED_CODE_RE }) {
     }
     const source = code.test(file), script = js.test(file)
     const lines = text.split(/\r?\n/), block = []
+    if (script) {
+      // Consume strings and comments across lines so examples stay inert.
+      const imports = /"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\/.*|\/\*[\s\S]*?\*\/|(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.{1,2}\/[^'"\r\n]+)['"]/g
+      let offset = 0, line = 1
+      for (const m of text.matchAll(imports)) {
+        if (!m[1] || resolves(paths, file, m[1])) continue
+        while (offset < m.index) if (text[offset++] === '\n') line++
+        report('相对引用失效', { file, line, text: lines[line - 1].trim() }, m[1])
+      }
+    }
     for (let i = 0; i < lines.length; i++) {
       const raw = lines[i], s = raw.trim(), at = { file, line: i + 1, text: s }
       if (/^<<<<<<< /.test(raw) && (source || file.endsWith('.json')) &&
@@ -89,9 +99,6 @@ function inspect({ paths, files }, { RULES, DEF_RE, COMMENTED_CODE_RE }) {
         if (COMMENTED_CODE_RE.test(raw)) report('注释掉的代码', at, '')
       }
       if (!script || !s || /^(?:\/\/|\/\*|\*)/.test(s)) continue
-      for (const m of s.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) {
-        if (!resolves(paths,file,m[1])) report('相对引用失效', at, m[1])
-      }
       for (const token of s.match(/[\w$]+/g) || []) names.set(token, (names.get(token) || 0) + 1)
       const def = raw.match(DEF_RE)
       if (def) {
