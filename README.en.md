@@ -1,5 +1,7 @@
 # Pristine — The First-Time Principle
 
+Engineering Entropy Auditor for AI-assisted development
+
 [简体中文](README.md) | **English**
 
 ![Pristine](cover.png)
@@ -59,7 +61,7 @@ Reproduce: `node --test tests/benchmark.test.js`
 Just say this to your AI — it installs itself:
 
 ```
-Help me install this skill: https://github.com/newbanser/pristine-skill
+Help me install this skill: https://github.com/newbanser/pristine
 ```
 
 Want to try before installing? Paste [`SKILL.md`](SKILL.md) as a prompt — you're in pristine mode immediately.
@@ -67,7 +69,7 @@ Want to try before installing? Paste [`SKILL.md`](SKILL.md) as a prompt — you'
 ---
 
 **Changelog** → [CHANGELOG](CHANGELOG.md)
-**Feedback** → [GitHub Issues](https://github.com/newbanser/pristine-skill/issues)
+**Feedback** → [GitHub Issues](https://github.com/newbanser/pristine/issues)
 
 ---
 

@@ -1,5 +1,7 @@
 # Pristine — 纯净原则
 
+面向 AI 编程的工程熵增审计工具
+
 **简体中文** | [English](README.en.md)
 
 ![Pristine](cover.png)
@@ -59,7 +61,7 @@ skill 是过渡产物：能写进提示词的东西终究会被AI自己学会。
 跟你的 AI 说这一句就行，它会自己装好：
 
 ```
-帮我安装这个 skill：https://github.com/newbanser/pristine-skill
+帮我安装这个 skill：https://github.com/newbanser/pristine
 ```
 
 想先试后装？把 [`SKILL.md`](SKILL.md) 全文当提示词发给 AI，立刻进入纯净模式。
@@ -67,7 +69,7 @@ skill 是过渡产物：能写进提示词的东西终究会被AI自己学会。
 ---
 
 **更新记录** → [CHANGELOG](CHANGELOG.md)
-**反馈** → [GitHub Issues](https://github.com/newbanser/pristine-skill/issues)
+**反馈** → [GitHub Issues](https://github.com/newbanser/pristine/issues)
 
 ---
 
