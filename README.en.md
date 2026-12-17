@@ -13,9 +13,11 @@ Engineering Entropy Auditor for AI-assisted development
 ![Codex](https://img.shields.io/badge/Codex-Skill-10B981?style=flat-square&logo=openai&logoColor=white)
 ![40+ Agents](https://img.shields.io/badge/40%2B_Agents-Compatible-3B82F6?style=flat-square)
 
-If memory loss is the root, let every AI agent rebirth follow the First-Time Principle.
+If memory loss is the root cause, let every AI agent be reborn with the First-Time Principle.
 
-Perhaps the only agent skill you need — your output, forever written as if for the first time. Pure, clear, economical, objective, adversarial.
+Keep every iteration as clean as the first design.
+
+**Clarity. Simplicity. Economy. Objectivity. A willingness to challenge assumptions.**
 
 Works with every agent that follows the Agent Skills standard: Claude Code, OpenAI Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Cline, Trae, and 40+ more.
 
@@ -25,9 +27,13 @@ Works with every agent that follows the Agent Skills standard: Claude Code, Open
 
 ## Philosophy
 
-A skill is a transitional artifact: whatever can be written into a prompt, AI will eventually learn on its own.
-Three things are the exception: entropy, constraint without control, and a reverse force.
-So Pristine carries less philosophy and more machinery — `--delta` only reports problems this change introduced.
+Skills are a stepping stone. AI will eventually learn the general abilities we can describe in a prompt.
+
+Entropy will still be with us.
+
+We can guide AI without fully controlling it. As a codebase evolves, it needs a steady force working against entropy.
+
+**Less philosophy, more mechanical checks.**
 
 ## Goal
 
@@ -41,10 +47,10 @@ We started by guiding how AI works. Now we review what it produces. Our goal is 
 
 ## Capabilities
 
-- **Conclusion first**: short by default, the first line is the answer; risks and uncertainty stated plainly
-- **Verify before acting**: question shaky premises, look for counter-evidence first; do only what the goal needs, ask when unsure, confirm before destructive operations
-- **Six engineering laws**: fix root causes, comments explain why, leave no residue, deploy only what was reviewed, one rule in one place, no compatibility layer before launch
-- **Checkable anytime**: say "纯净原则" to catch drift on the spot; "纯净扫描" runs the scripts — only new problems and unresolved ones are reported
+- **Incremental audits** flag only issues introduced by the change under review.
+- **Code review** surfaces duplication, leftover code, broken references and signs that rules have drifted apart.
+- **Independent judgment** means checking assumptions, weighing counterexamples and tracing bugs to their cause.
+- **Concise answers** lead with the conclusion and preserve important risks and uncertainties.
 
 ## Evidence
 
@@ -58,7 +64,17 @@ Reproduce: `node --test tests/benchmark.test.js`
 
 ## Get started in one minute
 
-Just say this to your AI — it installs itself:
+### Run an audit
+
+With Node.js and Git installed, run this from the root of the repository you want to check. Replace the example path with your local path to Pristine. This compares the latest commit with its parent.
+
+```sh
+node /path/to/pristine/scripts/pristine-scan.js --delta HEAD~1 HEAD
+```
+
+### Use Pristine as a skill
+
+Ask your AI assistant to install Pristine.
 
 ```
 Help me install this skill: https://github.com/newbanser/pristine
