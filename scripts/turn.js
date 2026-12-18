@@ -1,0 +1,184 @@
+// Local turn review. Cache metadata, positions and fingerprints, never prompts or source text.
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { createHash } = require('node:crypto')
+const { execFileSync } = require('node:child_process')
+const { checkable, blockers, reviewLogic, relativeReferences, resolves } = require('./delta')
+const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+const reminder = '纯净原则：核实真源，最小改动，自检后简答。'
+const cacheDir = () => path.join(os.tmpdir(),'pristine-'+(process.getuid?.() ?? hash(os.homedir())))
+
+function save(file, data) {
+  const tmp = file+'.'+process.pid
+  fs.writeFileSync(tmp,JSON.stringify(data),{mode:0o600,flag:'wx'})
+  fs.renameSync(tmp,file)
+}
+function read(file,fallback) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : fallback
+}
+
+function facts(file,text,paths) {
+  if (text.includes('\0')) return {skipped:true}
+  const issues = blockers(file,text).map(i=>[i.kind,i.line,hash(i.text),true])
+  const refs = [], missing = [], markers = []
+  reviewLogic(text,file,(kind,at)=>issues.push([kind,at.line,hash(at.text),false]),new Map())
+  relativeReferences(file,text,(target,line)=>{
+    const candidates = []
+    const found = resolves({has(p) { candidates.push(hash(p)); return paths.has(p) }},file,target)
+    if (found) refs.push(candidates.at(-1))
+    else {
+      missing.push(...candidates)
+      issues.push(['相对引用失效',line,hash(target),false])
+    }
+  })
+  if (text.includes('SOURCE:')) text.split('\n').forEach((s,i)=>{
+    const m = s.match(/^\s*\/\/\s*SOURCE:\s*([\w$.-]+)/)
+    if (m) markers.push([hash(m[1]),i+1])
+  })
+  return {issues,refs,missing,markers}
+}
+
+function snapshot(root,dir) {
+  if (!fs.existsSync(path.join(root,'.git'))) throw Error('项目根目录缺少 Git 元数据')
+  const cache = path.join(dir,hash([root,3])+'.index')
+  const known = read(cache,{})
+  const list = execFileSync('git',['ls-files','-coz','--exclude-standard'],{
+    cwd:root,encoding:'utf8',timeout:2000,maxBuffer:16*1024*1024
+  })
+  const paths = new Set(list.split('\0').filter(Boolean).sort())
+  const items = [], next = {}, stamps = {}, issues = new Map(), sources = new Map()
+  let scanned = 0, skipped = 0
+  for (const file of paths) {
+    const stat = fs.lstatSync(path.join(root,file),{throwIfNoEntry:false})
+    if (!stat?.isFile()) { paths.delete(file); continue }
+    if (!checkable(file)) continue
+    const key = hash(file)
+    const stamp = hash([file,stat.ino,stat.size,stat.mtimeMs,stat.ctimeMs])
+    stamps[key] = stamp
+    if (stat.size > 2*1024*1024) { skipped++; continue }
+    items.push({file,stamp})
+  }
+  const names = new Set([...paths].map(hash))
+  let dirty = false
+  for (const {file,stamp} of items) {
+    let entry = known[stamp]
+    if (!entry || (!entry.skipped && (entry.refs.some(k=>!names.has(k)) ||
+        (entry.missing.some(k=>names.has(k)))))) {
+      scanned++
+      entry = facts(file,fs.readFileSync(path.join(root,file),'utf8'),paths)
+      dirty = true
+    }
+    next[stamp] = entry
+    if (entry.skipped) { skipped++; continue }
+    const counts = new Map()
+    function report(kind,line,id,hard) {
+      const key = hash([file,kind,id])
+      const count = (counts.get(key) || 0) + 1
+      counts.set(key,count)
+      issues.set(key+':'+count,{hard,label:kind+' '+JSON.stringify(file)+':'+line})
+    }
+    for (const issue of entry.issues) report(...issue)
+    for (const [marker,line] of entry.markers) {
+      if (sources.has(marker)) report('重复真源（另见 '+JSON.stringify(sources.get(marker))+'）',line,marker,false)
+      else sources.set(marker,file)
+    }
+  }
+  if (dirty || Object.keys(known).length !== items.length) save(cache,next)
+  return {stamps,issues,scanned,skipped}
+}
+
+function status(root,dir=cacheDir()) {
+  return read(path.join(dir,hash(root)+'.status'),{state:'未找到记录'})
+}
+function record(root,dir,entry) {
+  const last = status(root,dir)
+  const current = {...entry,at:new Date().toISOString()}
+  save(path.join(dir,hash(root)+'.status'),{...current,lastChange:entry.changed ? current : last.lastChange})
+}
+function run(event,root,dir,completed) {
+  const {hook_event_name:name,session_id:session} = event
+  if (!session || !['UserPromptSubmit','Stop'].includes(name)) return {}
+  const state = path.join(dir,hash([root,session]))
+  fs.mkdirSync(dir,{recursive:true,mode:0o700})
+  const sessionKey = hash(session).slice(0,12)
+  if (name === 'UserPromptSubmit') {
+    const {stamps,issues} = snapshot(root,dir)
+    save(state,{stamps,baseline:[...issues.keys()]})
+    record(root,dir,{sessionKey,state:'已建立基线，等待收尾'})
+    return {hookSpecificOutput:{hookEventName:name,additionalContext:reminder}}
+  }
+  const start = read(state,null)
+  if (!start) {
+    record(root,dir,{sessionKey,state:'未完成：缺少基线'})
+    return {}
+  }
+  const {stamps,issues,scanned,skipped} = snapshot(root,dir)
+  const keys = new Set([...Object.keys(start.stamps),...Object.keys(stamps)])
+  const changed = [...keys].filter(k=>start.stamps[k]!==stamps[k]).length
+  const previous = new Set(start.baseline)
+  const added = [...issues].filter(([key])=>!previous.has(key)).map(([,item])=>item)
+  const errors = added.filter(i=>i.hard).length
+  const retry = added.length && !start.retried && !event.stop_hook_active
+  record(root,dir,{sessionKey,changed,scanned,skipped,errors,review:added.length-errors,
+    state:retry?'已请求复核':added.length?'仍有待核实项':skipped?'部分覆盖':changed?'已检查':'检查范围内无变化',
+    rechecked:!!start.retried,initial:start.retried})
+  if (retry) {
+    save(state,{...start,retried:{errors,review:added.length-errors}})
+    const labels = added.sort((a,b)=>Number(b.hard)-Number(a.hard)).slice(0,4).map(i=>i.label)
+    return {decision:'block',reason:'纯净复核：新增 '+errors+' 项明确异常，'+(added.length-errors)+' 项待核实。'+
+      labels.join('、')+'。仅修复自己引入且有证据的问题，保留合理差异。无法确认时说明原因。'}
+  }
+  if (completed) completed.push(state)
+  else fs.unlinkSync(state)
+  return added.length ? {systemMessage:'纯净复核仍有 '+added.length+' 项待核实，已停止自动重试。'} : {}
+}
+
+// The launcher supplies explicit roots. Never accept project paths from prompt text.
+function dispatch(event,roots,dir) {
+  const output = {}, reasons = [], warnings = [], completed = []
+  if (event.hook_event_name === 'UserPromptSubmit')
+    output.hookSpecificOutput = {hookEventName:'UserPromptSubmit',additionalContext:reminder}
+  for (const root of new Set(roots)) {
+    const project = path.basename(root)
+    try {
+      const result = run(event,root,dir,completed)
+      if (result.decision === 'block') reasons.push(project+' · '+result.reason)
+      if (result.systemMessage) warnings.push(project+' · '+result.systemMessage)
+    } catch (err) {
+      try { record(root,dir,{state:'未完成',error:err.code || '输入异常'}) } catch {}
+      warnings.push(project+' 检查未完成')
+    }
+  }
+  if (reasons.length) {
+    output.decision = 'block'
+    output.reason = reasons.join('\n')
+  }
+  // A retry is shared by all roots. Keep even the unchanged roots' baselines until the final Stop.
+  if (!reasons.length) for (const file of completed) fs.rmSync(file,{force:true})
+  if (warnings.length) output.systemMessage = warnings.join('，')
+  return output
+}
+
+function main(root) {
+  try {
+    const event = JSON.parse(fs.readFileSync(0,'utf8'))
+    console.log(JSON.stringify(dispatch(event,Array.isArray(root)?root:[root],cacheDir())))
+  } catch (err) {
+    console.log(JSON.stringify({systemMessage:'纯净检查未完成，请手动复核本轮改动。'}))
+  }
+}
+if (require.main === module) {
+  if (process.argv[2] === '--status') {
+    const cwd = fs.realpathSync(process.argv[3] || '.')
+    let root = cwd
+    try { root = execFileSync('git',['rev-parse','--show-toplevel'],{cwd,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trimEnd() } catch {}
+    console.log(JSON.stringify(status(root),null,2))
+  }
+  else if (process.argv[2] === '--roots') {
+    const roots = JSON.parse(fs.readFileSync(process.argv[3],'utf8'))
+    if (!Array.isArray(roots) || !roots.length || !roots.every(p=>typeof p==='string' && path.isAbsolute(p))) throw Error('项目清单无效')
+    main(roots)
+  } else main(path.resolve(__dirname,'../../../..'))
+}
+module.exports = {run,main,dispatch,cacheDir,snapshot,status}

@@ -11,7 +11,6 @@ Engineering Entropy Auditor for AI-assisted development
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-Standard-8B5CF6?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-Skill-D97706?style=flat-square&logo=anthropic&logoColor=white)
 ![Codex](https://img.shields.io/badge/Codex-Skill-10B981?style=flat-square&logo=openai&logoColor=white)
-![40+ Agents](https://img.shields.io/badge/40%2B_Agents-Compatible-3B82F6?style=flat-square)
 
 If memory loss is the root cause, let every AI agent be reborn with the First-Time Principle.
 
@@ -19,7 +18,7 @@ Keep every iteration as clean as the first design.
 
 **Clarity. Simplicity. Economy. Objectivity. A willingness to challenge assumptions.**
 
-Works with every agent that follows the Agent Skills standard: Claude Code, OpenAI Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Cline, Trae, and 40+ more.
+Agents that support [Agent Skills](https://agentskills.io/specification) can read Pristine’s guidelines. Project installers for Codex and Claude Code provide automatic reminders and checks once you enable the hooks.
 
 > Current version **v3.0** · See [CHANGELOG](CHANGELOG.md) for updates
 
@@ -62,25 +61,45 @@ Nine prepared repo scenarios checking whether `--delta` catches what it should: 
 
 Reproduce: `node --test tests/benchmark.test.js`
 
-## Get started in one minute
+## Get started
+
+### Automatic checks
+
+Install Node.js and Git. Clone this repository or extract the Pristine package. From the Git project you want to check, run the command for your assistant. Replace `/path/to/pristine` with the local Pristine directory.
+
+**Codex**
+
+```sh
+node "/path/to/pristine/scripts/install.js" codex
+```
+
+**Claude Code**
+
+```sh
+node "/path/to/pristine/scripts/install.js" claude
+```
+
+Start the assistant from the project root and check `UserPromptSubmit` and `Stop` in `/hooks`. In Codex, review and trust both hooks. The installer configures only this project. The hooks remind the assistant of the principles and flag new issues for review before it finishes.
+
+After the first response, check the timestamp and result of the latest review from the same repository.
+
+```sh
+node "/path/to/pristine/scripts/turn.js" --status
+```
+
+### Use the guidelines
+
+Place the `pristine` folder containing [SKILL.md](SKILL.md) in your assistant’s skills directory. Copying the skill or pasting its text alone does not enable automatic checks.
 
 ### Run an audit
 
-With Node.js and Git installed, run this from the root of the repository you want to check. Replace the example path with your local path to Pristine. This compares the latest commit with its parent.
+With Node.js and Git, compare the latest commit with its parent from the target repository. No agent is required.
 
 ```sh
-node /path/to/pristine/scripts/pristine-scan.js --delta HEAD~1 HEAD
+node "/path/to/pristine/scripts/pristine-scan.js" --delta HEAD~1 HEAD
 ```
 
-### Use Pristine as a skill
-
-Ask your AI assistant to install Pristine.
-
-```
-Help me install this skill: https://github.com/newbanser/pristine
-```
-
-Want to try before installing? Paste [`SKILL.md`](SKILL.md) as a prompt — you're in pristine mode immediately.
+For impact analysis and API contract checks, run `npm install --prefix scripts --ignore-scripts` in the Pristine directory you use. Automatic checks and `--delta` work without this step.
 
 ---
 

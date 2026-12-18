@@ -10,17 +10,21 @@ const skip = /(^|\/)(?:node_modules|dist|build|vendor|coverage)(\/|$)|\.min\.js$
 const reviewed = '.pristine-reviewed'
 
 function snapshot(ref) {
-  const paths = new Set(), files = new Map(), blobs = []
-  if (ref === 'EMPTY') return { paths, files }
+  const paths = new Set(), files = new Map(), blobs = [], omitted = new Map()
+  if (ref === 'EMPTY') return { paths, files, omitted }
   const tree = git(['rev-parse', '--verify', '--end-of-options', ref + '^{tree}']).toString().trim()
   for (const row of git(['ls-tree', '-rlz', tree]).toString().split('\0')) {
     if (!row) continue
     const tab = row.indexOf('\t'), file = row.slice(tab + 1)
     paths.add(file)
     const [mode, , oid, size] = row.slice(0, tab).split(/\s+/)
-    if (!mode.startsWith('100') || skip.test(file)) continue
-    if (file !== reviewed && !code.test(file) && !/\.(md|markdown|json|html|css)$/.test(file)) continue
-    if (+size <= 2 * 1024 * 1024) blobs.push({ file, oid })
+    let reason
+    if (!mode.startsWith('100')) reason = '非普通文件'
+    else if (skip.test(file)) reason = '排除规则'
+    else if (file !== reviewed && !code.test(file) && !/\.(md|markdown|json)$/.test(file)) reason = '无适用规则'
+    else if (+size > 2 * 1024 * 1024) reason = '超过 2 MiB'
+    if (reason) omitted.set(file, { oid, reason })
+    else blobs.push({ file, oid })
   }
   if (blobs.length) {
     const data = git(['cat-file', '--batch'], blobs.map(b => b.oid + '\n').join(''))
@@ -32,10 +36,11 @@ function snapshot(ref) {
       i = end + 1
       const text = data.toString('utf8', i, i + Number(size))
       i += Number(size) + 1
-      if (!text.includes('\0')) files.set(file, text)
+      if (text.includes('\0')) omitted.set(file, { oid, reason: '含二进制内容' })
+      else files.set(file, text)
     }
   }
-  return { paths, files }
+  return { paths, files, omitted }
 }
 
 function resolves(paths, file, target) {
@@ -47,7 +52,99 @@ function resolves(paths, file, target) {
   return /\.js$/.test(base) && paths.has(base.slice(0, -3) + '.ts')
 }
 
+// Conservative JS/TS probes. A wrapper may be an API boundary and thresholds
+// may intentionally differ, so none of these findings block a commit.
+function reviewLogic(text, file, report, predicates) {
+  if (!js.test(file)) return
+  const clean = text.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\/.*|\/\*[\s\S]*?\*\//g,
+    token => token.replace(/[^\n]/g, ' '))
+  const lines = clean.split('\n')
+  const forward = /^function\s+(\w+)\s*\(\s*(\w+)\s*\)\s*\{\s*return\s+(\w+)\s*\(\s*\2\s*\)\s*;?\s*\}$/
+  const predicate = /^\s*(?:export\s+)?(?:function\s+((?:is|can|has|should)[A-Z]\w*)\s*\(\s*(\w+)\s*\)\s*\{\s*return\s+|const\s+((?:is|can|has|should)[A-Z]\w*)\s*=\s*\(?\s*(\w+)\s*\)?\s*=>\s*)(\w+(?:\.\w+)*)\s*(<=|>=|<|>)\s*(-?\d+)\s*;?\s*\}?\s*$/
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
+    if (!line) continue
+    const at = { file, line: i + 1, text: line }
+    const stmt = /^((export )?function |const )/.test(line) && line.endsWith('{')
+      ? lines.slice(i, i+3).join(' ').trim() : line
+    at.text = stmt
+    const signature = stmt.replace(/\(\s*(\w+)\s*:\s*[\w$.]+\s*\)(?:\s*:\s*[\w$.]+)?/, '($1)')
+    const wrapper = signature.match(forward) || signature.match(/^const +(\w+) *= *\(? *(\w+) *\)? *=> *(\w+) *\( *\2 *\) *;?$/)
+    if (wrapper && wrapper[1] !== wrapper[3] && wrapper[2] !== wrapper[3]) {
+      report('原样转发', at, wrapper[1]+' → '+wrapper[3]+'，核对是否承担接口隔离或回调适配')
+    }
+    const branch = line.match(/^return\s+(.+?)\s*\?\s*([\w$]+)\s*:\s*\2\s*;?$/)
+    if (branch) report('分支同值', at, '两侧均返回 '+branch[2]+'，简化前检查条件副作用')
+    const limit = line.match(/^(?:export\s+)?const\s+((?:MAX|MIN|LIMIT|DEFAULT)_[A-Z0-9_]{5,})(?:\s*:\s*number)?\s*=\s*(\d+)\s*;?$/)
+    if (limit) {
+      const [, name, value] = limit
+      const first = predicates.get(name)
+      if (!first) predicates.set(name, { at, value })
+      else if (first.at.file !== file && value !== first.value) {
+        report('同名常量异值', at, name+'='+value+'，参照 '+first.at.file+':'+first.at.line+' 的 '+first.value+'，核实单位与适用范围',
+          false, [file, first.at.file, name, value, first.value])
+      }
+    }
+    const m = signature.match(predicate)
+    if (!m || m[5].split('.')[0] !== (m[2] || m[4])) continue
+    const field = m[5].replace(/^\w+/, '')
+    const key = (m[1] || m[3]) + field
+    const value = Number(m[7]), op = m[6]
+    if (!Number.isSafeInteger(value)) continue
+    const prev = predicates.get(key)
+    if (!prev) { predicates.set(key, { at, op, value }); continue }
+    if (prev.at.file === file) continue
+    const accepts = (x, op, n) => ({'<':x<n,'<=':x<=n,'>':x>n,'>=':x>=n})[op]
+    const example = [value, prev.value, value-1, value+1, prev.value-1, prev.value+1, (value + prev.value)/2]
+      .find(x => Number.isFinite(x) && accepts(x,op,value) !== accepts(x,prev.op,prev.value))
+    if (example === undefined) continue
+    const rule = key+' '+op+value+' ↔ '+prev.op+prev.value
+    report('判断边界不同', at, rule+'，输入 '+example+' 时结果相反，参照 '+prev.at.file+':'+prev.at.line,
+      false, [file, prev.at.file, rule])
+  }
+}
+
+// Shared by Git comparisons and the local turn check. No project code runs.
+function checkable(file) {
+  return !skip.test(file) && (code.test(file) || file.endsWith('.json'))
+}
+
+function blockers(file, text) {
+  const issues = []
+  if (path.basename(file) === 'package.json') {
+    try { JSON.parse(text.replace(/^\uFEFF/, '')) }
+    catch { issues.push({kind:'无效 package.json',line:1,text:''}) }
+  }
+  if (text.includes('<<<<<<< ') && checkable(file)) {
+    const lines = text.split(/\r?\n/)
+    let start = -1, divided = false
+    for (const [i,line] of lines.entries()) {
+      if (/^<<<<<<< /.test(line)) { start = i; divided = false }
+      else if (start >= 0 && line === '=======') divided = true
+      else if (divided && /^>>>>>>> .+/.test(line)) {
+        issues.push({kind:'合并冲突',line:start+1,text:lines[start].trim()})
+        start = -1
+        divided = false
+      }
+    }
+  }
+  return issues
+}
+
+function relativeReferences(file,text,visit) {
+  if (!js.test(file)) return
+  // Consume strings and comments across lines so examples stay inert.
+  const imports = /"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\/.*|\/\*[\s\S]*?\*\/|(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.{1,2}\/[^'"\r\n]+)['"]/g
+  let offset = 0, line = 1
+  for (const m of text.matchAll(imports)) {
+    if (!m[1]) continue
+    while (offset < m.index) if (text[offset++] === '\n') line++
+    visit(m[1],line)
+  }
+}
+
 function inspect({ paths, files }, { RULES, DEF_RE, COMMENTED_CODE_RE }) {
+  const predicates = new Map()
   const findings = new Map(), groups = new Map(), names = new Map(), defs = []
   function report(kind, at, detail, error = false, key = [at.file, at.text, detail]) {
     const keyHash = digest(JSON.stringify([kind, key]))
@@ -61,31 +158,20 @@ function inspect({ paths, files }, { RULES, DEF_RE, COMMENTED_CODE_RE }) {
   }
   for (const [file, text] of files) {
     if (file === reviewed) continue
-    if (path.basename(file) === 'package.json') {
-      try { JSON.parse(text.replace(/^\uFEFF/, '')) }
-      catch { report('无效 package.json', { file, line: 1, text: '' }, '', true) }
-    }
+    for (const issue of blockers(file,text)) report(issue.kind,{file,line:issue.line,text:issue.text},'',true)
     const source = code.test(file), script = js.test(file)
     const lines = text.split(/\r?\n/), block = []
     if (script) {
-      // Consume strings and comments across lines so examples stay inert.
-      const imports = /"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\/.*|\/\*[\s\S]*?\*\/|(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.{1,2}\/[^'"\r\n]+)['"]/g
-      let offset = 0, line = 1
-      for (const m of text.matchAll(imports)) {
-        if (!m[1] || resolves(paths, file, m[1])) continue
-        while (offset < m.index) if (text[offset++] === '\n') line++
-        report('相对引用失效', { file, line, text: lines[line - 1].trim() }, m[1])
-      }
+      reviewLogic(text, file, report, predicates)
+      relativeReferences(file,text,(target,line) => {
+        if (!resolves(paths,file,target)) report('相对引用失效', { file, line, text: lines[line - 1].trim() }, target)
+      })
     }
     for (let i = 0; i < lines.length; i++) {
       const raw = lines[i], s = raw.trim(), at = { file, line: i + 1, text: s }
-      if (/^<<<<<<< /.test(raw) && (source || file.endsWith('.json')) &&
-          /^<<<<<<< [^\n]*\n[\s\S]*?^=======\n[\s\S]*?^>>>>>>> .+/m.test(lines.slice(i).join('\n'))) {
-        report('合并冲突', at, '', true)
-      }
       if (/^\s*ALTER\s+TABLE\b/i.test(raw) && file.endsWith('.sql')) report('待核实', at, 'schema change')
       if (!source) {
-        if (/\.md$/.test(file)) for (const m of s.matchAll(/\]\(([^\s)]+)\)/g)) {
+        if (/\.(?:md|markdown)$/.test(file)) for (const m of s.matchAll(/\]\(([^\s)]+)\)/g)) {
           const link = m[1].split(/[?#]/)[0]
           if (link && !/^(?:\w+:|\/)/.test(link) && !resolves(paths,file,link) &&
               ![...paths].some(p => p.startsWith(path.join(path.dirname(file),link) + '/'))) report('文档断链', at, link)
@@ -139,13 +225,30 @@ function inspect({ paths, files }, { RULES, DEF_RE, COMMENTED_CODE_RE }) {
   return findings
 }
 
-module.exports = function delta(args, rules) {
+function reviewedIds(files) {
+  return new Set((files.get(reviewed) || '').split('\n')
+    .filter(l => /^[a-f0-9]{20}\s+\S/.test(l)).map(l => l.split(/\s/)[0]))
+}
+
+function revisions(args) {
+  const mode = args.shift()
+  if (mode === '--staged') {
+    if (args.length) throw Error('用法 --staged')
+    const head = git(['rev-parse','--revs-only','HEAD']).toString().trim()
+    // Materialize an immutable tree without staging or committing any files.
+    args = [head || 'EMPTY', git(['write-tree']).toString().trim()]
+  }
   const [base, tip = 'HEAD'] = args
   if (!base || args.length > 2 || tip === 'EMPTY') throw Error('用法 --delta <base|EMPTY> [head]')
-  const before = inspect(snapshot(base), rules)
+  return [base,tip]
+}
+
+function delta(args, rules) {
+  const [base,tip] = revisions(args)
+  const previous = snapshot(base)
+  const before = inspect(previous, rules)
   const after = snapshot(tip)
-  const ignored = new Set((after.files.get(reviewed) || '').split('\n')
-    .filter(l => /^[a-f0-9]{20}\s+\S/.test(l)).map(l => l.split(/\s/)[0]))
+  const ignored = reviewedIds(after.files)
   let errors = 0, warnings = 0
   for (const [key, f] of inspect(after, rules)) {
     if (before.has(key) || (!f.error && ignored.has(f.id))) continue
@@ -154,6 +257,18 @@ module.exports = function delta(args, rules) {
     if (f.error || warnings <= 20 || process.env.PRISTINE_ALL === '1')
       console.log(f.error ? '拦截' : '复核 ' + f.id, f.kind, f.file + ':' + f.line, f.detail)
   }
-  console.log('增量审计：' + errors + ' 项拦截，' + warnings + ' 项待复核' + (warnings > 20 ? '（PRISTINE_ALL=1 查看全部）' : ''))
+  // Only report gaps affecting this comparison, including unreadable old versions.
+  const gaps = []
+  for (const file of new Set([...previous.omitted.keys(), ...after.omitted.keys()])) {
+    const old = previous.omitted.get(file), next = after.omitted.get(file)
+    if (old?.oid === next?.oid && old?.reason === next?.reason) continue
+    gaps.push(file + ' · ' + (next ? next.reason : '基准版本' + old.reason))
+  }
+  const all = process.env.PRISTINE_ALL === '1'
+  for (const gap of gaps.slice(0, all ? gaps.length : 5)) console.log('无法判断', gap)
+  console.log('增量审计：' + errors + ' 项拦截，' + warnings + ' 项待复核，' + gaps.length +
+    ' 个变更文件无法判断' + (!all && (warnings > 20 || gaps.length > 5) ? '（PRISTINE_ALL=1 查看全部）' : ''))
   return errors ? 1 : 0
 }
+
+module.exports = { resolves, relativeReferences, checkable, blockers, snapshot, revisions, delta, reviewLogic, inspect, reviewedIds }

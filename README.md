@@ -11,7 +11,6 @@
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-Standard-8B5CF6?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-Skill-D97706?style=flat-square&logo=anthropic&logoColor=white)
 ![Codex](https://img.shields.io/badge/Codex-Skill-10B981?style=flat-square&logo=openai&logoColor=white)
-![40+ Agents](https://img.shields.io/badge/40%2B_Agents-Compatible-3B82F6?style=flat-square)
 
 如果失忆是根因，那就让 AI 的每次重生都遵从纯净原则。
 
@@ -19,7 +18,7 @@
 
 **纯净、清晰、节约、客观、对抗。**
 
-支持所有遵循 Agent Skills 标准的 agent：Claude Code、OpenAI Codex、Cursor、Gemini CLI、GitHub Copilot、OpenCode、Cline、Trae 等 40+。
+支持 [Agent Skills](https://agentskills.io/specification) 的助手可读取纯净原则。自动提醒与收尾检查目前提供 Codex 和 Claude Code 项目安装器，需在宿主中启用 Hook。
 
 > 当前版本 **v3.0** · 更新说明见 [CHANGELOG](CHANGELOG.md)
 
@@ -62,25 +61,45 @@ AI 可以被约束，却无法被完全控制。持续演进的工程，需要�
 
 复现：`node --test tests/benchmark.test.js`
 
-## 一分钟上手
+## 上手
 
-### 作为审计工具使用
+### 自动检查
 
-安装 Node.js 和 Git 后，在要检查的 Git 仓库根目录运行以下命令，比较最近一次提交和它的父提交。将路径换成你本机的 Pristine 路径。
+准备好 Node.js 和 Git，克隆本仓库或解压 Pristine 安装包。在要检查的 Git 项目中，按所用助手选择一条命令。将 `/path/to/pristine` 换成 Pristine 的实际路径。
+
+**Codex**
 
 ```sh
-node /path/to/pristine/scripts/pristine-scan.js --delta HEAD~1 HEAD
+node "/path/to/pristine/scripts/install.js" codex
 ```
 
-### 作为 Skill 使用
+**Claude Code**
 
-告诉你的 AI 助手
-
-```
-帮我安装这个 skill：https://github.com/newbanser/pristine
+```sh
+node "/path/to/pristine/scripts/install.js" claude
 ```
 
-想先试后装？把 [`SKILL.md`](SKILL.md) 全文当提示词发给 AI，立刻进入纯净模式。
+安装后从项目根目录启动助手，在 `/hooks` 中确认 `UserPromptSubmit` 和 `Stop` 已启用。Codex 还需审阅并信任这两个 Hook。安装仅对当前项目生效。助手收到请求时会得到提醒，收尾时会检查新增问题并按需复核。
+
+首次对话结束后，在同一仓库查看最近一次检查的时间和结果。
+
+```sh
+node "/path/to/pristine/scripts/turn.js" --status
+```
+
+### 仅使用原则
+
+将含有 [SKILL.md](SKILL.md) 的 `pristine` 文件夹放入助手的技能目录。单独复制 Skill 或粘贴提示词不会启用自动检查。
+
+### 手动审计
+
+有 Node.js 和 Git 就能独立运行。在目标仓库比较最近一次提交与它的父提交。
+
+```sh
+node "/path/to/pristine/scripts/pristine-scan.js" --delta HEAD~1 HEAD
+```
+
+影响分析和接口对照需要额外依赖。在实际使用的 Pristine 目录运行 `npm install --prefix scripts --ignore-scripts` 即可。自动检查和 `--delta` 无需这一步。
 
 ---
 
