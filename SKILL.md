@@ -45,7 +45,7 @@ metadata:
 
 ## 项目安装
 
-用户要求安装到当前 Git 项目时，按宿主执行 `node <Pristine目录>/scripts/install.js codex`、`claude` 或 `workbuddy`，核对三个 Hook（`UserPromptSubmit`、`PostToolUse`、`Stop`） 的启用状态。只复制 Skill 不会注册 Hook。信任由用户确认。日常使用无需口令。要确认是否运行，执行 `node <Pristine目录>/scripts/turn.js --status`，核对项目、时间、覆盖和复查记录。无记录或仅有基线时不得宣称已检查。
+用户要求安装到当前 Git 项目时：`node <Pristine目录>/scripts/install.js codex|claude|workbuddy`，核对 `UserPromptSubmit`、`PostToolUse`、`Stop` 三个 Hook 已启用；只复制 Skill 不注册 Hook，信任由用户确认，日常使用无需口令。查运行记录用 `node <Pristine目录>/scripts/turn.js --status`，无记录或仅有基线时不得宣称已检查。
 
 ## 触发词
 
@@ -53,21 +53,17 @@ metadata:
 - 纯净扫描：核实后只报告尚未解决的问题；成对对比优先，关键词线索最弱。脚本路径相对技能目录，增量检查在目标仓库运行。
 
 ```sh
-node scripts/pristine-scan.js --scan <目录>
-node scripts/pristine-scan.js --map <目录>  # 生成 SOURCE_MAP.md
-node scripts/pristine-scan.js --impact 文件#符号 [目录]  # 改动前查调用链
-node scripts/pristine-scan.js --impact --staged  # 暂存改动的影响范围
-node scripts/pristine-scan.js --impact --delta <基准提交> [目标提交]
-node scripts/pristine-scan.js --contracts /api <服务端目录> <客户端目录>
-node scripts/pristine-scan.js --plan <仓库根目录>
-node scripts/pristine-scan.js --fix <仓库根目录> <计划编号>
-node scripts/pristine-scan.js --staged  # 提交前检查暂存区
-node scripts/pristine-scan.js --delta <基准提交> [目标提交]
+node scripts/pristine-scan.js --scan <目录>            # 全量扫描
+node scripts/pristine-scan.js --map <目录>             # 生成 SOURCE_MAP.md
+node scripts/pristine-scan.js --impact 文件#符号 [目录]  # 改动前查调用链（另有 --staged / --delta）
+node scripts/pristine-scan.js --contracts /api <服务端目录> <客户端目录>  # 接口对照
+node scripts/pristine-scan.js --staged | --delta <基准提交> [目标提交]     # 提交前 / 版本差量
+node scripts/pristine-scan.js --plan <仓库根目录> | --fix <仓库根目录> <计划编号>  # 清理
 node scripts/memory-scan.js <记忆目录> <仓库目录>
 node scripts/pristine-scan.js --audit <可信项目目录>
 ```
 
-真源地图按标注、候选和调用位置核实。先确认业务对象、单位和输入域，再用反例验证，允许保留合理差异。接口对照仅检查 api 调用和 Express 路由的方法与路径，未解析项单列，不能代替联调。影响分析先看原有导入失配、判断边界变化和原本一致的选项分歧，再查调用链。引用减少不代表可以删除。分析路径别名时包含对应的 tsconfig.json。批量分析用 `PRISTINE_ALL=1` 展开详情。复测建议须实际执行后才能判断是否通过。深度分析需在技能目录运行 `npm install --prefix scripts --ignore-scripts`。
+真源地图按标注、候选和调用位置核实。先确认业务对象、单位和输入域，再用反例验证，允许保留合理差异。影响分析先看原有导入失配、判断边界变化与选项分歧，再查调用链；引用减少不代表可以删除，路径别名带 tsconfig.json。接口对照只查方法与路径，未解析项单列，不能代替联调。复测须实际执行后才能判断。深度分析需在技能目录运行 `npm install --prefix scripts --ignore-scripts`；`PRISTINE_ALL=1` 展开详情。
 
 清理先预览，用户确认后按编号隔离未跟踪的 Finder 元数据和未改动的自动真源地图。按输出的隔离路径可恢复。代码、数据和备份只复核。
 
