@@ -59,7 +59,7 @@ function install(host) {
   }
   fs.mkdirSync(cacheDir(),{recursive:true,mode:0o700})
   snapshot(root,cacheDir())
-  const done = {codex:'请在 /hooks 审阅并信任两个 Hook。',claude:'请重启项目会话并检查 /hooks。',
+  const done = {codex:'请在 /hooks 审阅并信任三个 Hook。',claude:'请重启项目会话并检查 /hooks。',
     workbuddy:'请新开一个 WorkBuddy 会话，确认系统提醒和 .workbuddy/settings.json 的 hooks 生效。'}
   console.log('Pristine 已配置到 '+root+'。'+done[host])
 }
