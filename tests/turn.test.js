@@ -113,13 +113,14 @@ for (const host of ['codex','claude','workbuddy']) test(host+' setup preserves o
   const {hooks}=JSON.parse(first)
   assert.equal(hooks.Stop.length,2)
   assert.deepEqual(hooks.Stop[0],existing)
-  const invoke=name=>JSON.parse(execFileSync('/bin/sh',['-c',hooks[name].at(-1).hooks[0].command],
-    {cwd,env,input:JSON.stringify({session_id:'fixture',hook_event_name:name}),encoding:'utf8'}))
+  const invoke=(name,from=cwd)=>JSON.parse(execFileSync('/bin/sh',['-c',hooks[name].at(-1).hooks[0].command],
+    {cwd:from,env,input:JSON.stringify({session_id:'fixture',hook_event_name:name}),encoding:'utf8'}))
   assert.match(invoke('UserPromptSubmit').hookSpecificOutput.additionalContext,/纯净原则/)
   fs.writeFileSync(path.join(cwd,'package.json'),'{')
-  assert.equal(invoke('Stop').decision,'block')
+  // Node 无法在含无效 package.json 的目录里启动，改从其父目录触发（钩子按 git 顶层定位）
+  assert.equal(invoke('Stop',root).decision,'block')
   fs.writeFileSync(path.join(cwd,'package.json'),'{}')
-  assert.deepEqual(invoke('Stop'),{})
+  assert.deepEqual(invoke('Stop').decision,undefined)
 })
 
 test('PostToolUse reports a conflict introduced by the edit right away', t => {

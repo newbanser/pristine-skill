@@ -123,7 +123,7 @@ test('typed predicates and numeric limits report actionable differences only', t
 })
 
 test('separate confirmed failures, review signals and only changed coverage gaps', t => {
-  const {write, commit, check} = fixture(t)
+  const {write, commit, check, cwd} = fixture(t)
   write('unchanged.png', 'opaque')
   write('old.ts', 'a'.repeat(2097153))
   const base = commit()
@@ -131,7 +131,9 @@ test('separate confirmed failures, review signals and only changed coverage gaps
   write('binary.js', 'x\0y')
   write('theme.css', 'body {}')
   write('service.js', '// hotfix: external compatibility\nexport function adapt(x) { return x }')
-  write('package.json', '{')
+  // 放在子目录：Node 在含无效 package.json 的目录里无法启动子进程
+  fs.mkdirSync(path.join(cwd, 'sub'))
+  write('sub/package.json', '{')
   const head = commit()
   const result = check(base, head, 1)
   assert.match(result, /拦截 无效 package.json/)
