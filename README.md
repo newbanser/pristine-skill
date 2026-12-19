@@ -7,7 +7,7 @@
 ![Pristine](cover.png)
 
 ![LICENSE](https://img.shields.io/badge/LICENSE-MIT-333?style=flat-square)
-![Version](https://img.shields.io/badge/Version-3.0-8B5CF6?style=flat-square)
+![Version](https://img.shields.io/badge/Version-3.1-8B5CF6?style=flat-square)
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-Standard-8B5CF6?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-Skill-D97706?style=flat-square&logo=anthropic&logoColor=white)
 ![Codex](https://img.shields.io/badge/Codex-Skill-10B981?style=flat-square&logo=openai&logoColor=white)
@@ -20,7 +20,7 @@
 
 支持 [Agent Skills](https://agentskills.io/specification) 的助手可读取纯净原则。自动提醒与收尾检查目前提供 Codex、Claude Code 和 WorkBuddy 项目安装器，需在宿主中启用 Hook。
 
-> 当前版本 **v3.0** · 更新说明见 [CHANGELOG](CHANGELOG.md)
+> 当前版本 **v3.1** · 更新说明见 [CHANGELOG](CHANGELOG.md)
 
 ---
 
@@ -85,7 +85,7 @@ node "/path/to/pristine/scripts/install.js" claude
 node "/path/to/pristine/scripts/install.js" workbuddy
 ```
 
-安装后从项目根目录启动助手。Claude Code / Codex 在 `/hooks` 中确认 `UserPromptSubmit` 和 `Stop` 已启用，Codex 还需审阅并信任这两个 Hook；WorkBuddy 新开一个会话，确认请求前出现纯净原则的系统提醒。安装仅对当前项目生效。助手收到请求时会得到提醒，收尾时会检查新增问题并按需复核。
+安装后从项目根目录启动助手。在 Codex 或 Claude Code 的 `/hooks` 中确认 `UserPromptSubmit`、`PostToolUse` 和 `Stop` 已启用。Codex 还需审阅并信任这三个 Hook。使用 WorkBuddy 时，请新开一个项目会话。安装仅对当前项目生效。助手收到请求时会得到提醒，编辑工具提供文件路径时会检查改动，收尾时会检查新增问题并按需复核。
 
 首次对话结束后，在同一仓库查看最近一次检查的时间和结果。
 

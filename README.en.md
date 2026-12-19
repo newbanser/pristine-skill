@@ -7,7 +7,7 @@ Engineering Entropy Auditor for AI-assisted development
 ![Pristine](cover.png)
 
 ![LICENSE](https://img.shields.io/badge/LICENSE-MIT-333?style=flat-square)
-![Version](https://img.shields.io/badge/Version-3.0-8B5CF6?style=flat-square)
+![Version](https://img.shields.io/badge/Version-3.1-8B5CF6?style=flat-square)
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-Standard-8B5CF6?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-Skill-D97706?style=flat-square&logo=anthropic&logoColor=white)
 ![Codex](https://img.shields.io/badge/Codex-Skill-10B981?style=flat-square&logo=openai&logoColor=white)
@@ -20,7 +20,7 @@ Keep every iteration as clean as the first design.
 
 Agents that support [Agent Skills](https://agentskills.io/specification) can read Pristine’s guidelines. Project installers for Codex, Claude Code and WorkBuddy provide automatic reminders and checks once you enable the hooks.
 
-> Current version **v3.0** · See [CHANGELOG](CHANGELOG.md) for updates
+> Current version **v3.1** · See [CHANGELOG](CHANGELOG.md) for updates
 
 ---
 
@@ -85,7 +85,7 @@ node "/path/to/pristine/scripts/install.js" claude
 node "/path/to/pristine/scripts/install.js" workbuddy
 ```
 
-Start the assistant from the project root. In Codex or Claude Code, check `UserPromptSubmit` and `Stop` in `/hooks`. In Codex, review and trust both hooks. In WorkBuddy, start a new project conversation and verify the check below. The installer configures only this project. The hooks remind the assistant of the principles and flag new issues for review before it finishes.
+Start the assistant from the project root. In Codex or Claude Code, check that `UserPromptSubmit`, `PostToolUse`, and `Stop` are enabled in `/hooks`. In Codex, review and trust all three hooks. In WorkBuddy, start a new project conversation. The installer configures only this project. The hooks remind the assistant of the principles when it receives a request, check edits when the tool provides a file path, and flag new issues for review before the task ends.
 
 After the first response, check the timestamp and result of the latest review from the same repository.
 
