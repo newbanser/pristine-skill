@@ -132,7 +132,7 @@ test('PostToolUse reports a conflict introduced by the edit right away', t => {
   const state = path.join(tmp,'state')
   run({session_id:'P',hook_event_name:'UserPromptSubmit'},root,state)
   write('a.js','<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs')
-  const out = run({session_id:'P',hook_event_name:'PostToolUse',tool_name:'Write',tool_input:{file_path:path.join(root,'a.js')}},root,state)
+  const out = run({session_id:'P',hook_event_name:'PostToolUse',tool_name:'Write',tool_input:{file_path:fs.realpathSync(path.join(root,'a.js'))}},root,state)
   assert.match(out.systemMessage,/合并冲突 "a\.js":1/)
 })
 

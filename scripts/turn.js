@@ -153,7 +153,11 @@ function runEdit(event,root,dir) {
     const input = event.tool_input || {}
     const file = input.file_path
     if (typeof file !== 'string' || !event.session_id) return {}
-    const rel = path.relative(root,file).split(path.sep).join('/')
+    // Tool payloads may use a symlinked path (/tmp vs /private/tmp); compare real paths.
+    let rootReal = root, fileReal = file
+    try { rootReal = fs.realpathSync(root) } catch {}
+    try { fileReal = fs.realpathSync(file) } catch {}
+    const rel = path.relative(rootReal,fileReal).split(path.sep).join('/')
     if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !checkable(rel)) return {}
     const state = path.join(dir,hash([root,event.session_id]))
     const start = read(state,null)
