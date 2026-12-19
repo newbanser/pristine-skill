@@ -5,6 +5,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { execFileSync } = require('node:child_process')
 const { checkable, blockers, reviewLogic, relativeReferences, resolves } = require('./delta')
+const { SOURCE_RE } = require('./source-marker')
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const reminder = '纯净原则：核实真源，最小改动，自检后简答。'
 const cacheDir = () => path.join(os.tmpdir(),'pristine-'+(process.getuid?.() ?? hash(os.homedir())))
@@ -33,7 +34,7 @@ function facts(file,text,paths) {
     }
   })
   if (text.includes('SOURCE:')) text.split('\n').forEach((s,i)=>{
-    const m = s.match(/^\s*\/\/\s*SOURCE:\s*([\w$.-]+)/)
+    const m = s.match(SOURCE_RE)
     if (m) markers.push([hash(m[1]),i+1])
   })
   return {issues,refs,missing,markers}

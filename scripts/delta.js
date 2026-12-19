@@ -2,6 +2,7 @@
 const { execFileSync } = require('node:child_process')
 const { createHash } = require('node:crypto')
 const path = require('node:path').posix
+const { SOURCE_RE } = require('./source-marker')
 const digest = s => createHash('sha256').update(s).digest('hex').slice(0, 20)
 const git = (args, input) => execFileSync('git', args, { input, maxBuffer: 256 * 1024 * 1024 })
 const code = /\.(?:[cm]?[jt]sx?|vue|svelte|py|sh|sql)$/
@@ -178,7 +179,7 @@ function inspect({ paths, files }, { RULES, DEF_RE, COMMENTED_CODE_RE }) {
         }
         continue
       }
-      const marker = s.match(/^\/\/\s*SOURCE:\s*([\w$.-]+)/)
+      const marker = s.match(SOURCE_RE)
       if (marker) group('重复真源', marker[1], at)
       if (/^\s*(?:\/\/|#|\/\*|\*|--)/.test(raw)) {
         for (const rule of RULES) if (rule.patterns.some(r => r.test(s))) report('待核实', at, rule.title)

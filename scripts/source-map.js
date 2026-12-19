@@ -1,5 +1,6 @@
 const path = require('node:path')
 const fs = require('node:fs')
+const { SOURCE_RE } = require('./source-marker')
 
 // Resolve only the scanned snapshot. Read inline path mappings without loading plugins, extended configs or dependencies.
 function programFor(ts, files) {
@@ -198,7 +199,7 @@ function analyze(ts, files, impact = false) {
       const rule = fn && (ts.isFunctionDeclaration(fn) || ts.isFunctionExpression(fn) || ts.isArrowFunction(fn))
         ? predicate(fn) : undefined
       const statement = ts.isVariableDeclaration(node) ? node.parent.parent : node
-      const marker = src.text.slice(statement.getFullStart(),statement.getStart()).match(/(?:^|\n)\s*\/\/\s*SOURCE:\s*([\w$.-]+)\s*$/)
+      const marker = src.text.slice(statement.getFullStart(),statement.getStart()).match(SOURCE_RE)
       const namedCheck = fn && (ts.isFunctionDeclaration(fn) || ts.isFunctionExpression(fn) || ts.isArrowFunction(fn))
         && /^(is|can|has|should|allow|check|validate)[A-Z_]/.test(node.name.text)
       if (impact || rule || marker || namedCheck) {

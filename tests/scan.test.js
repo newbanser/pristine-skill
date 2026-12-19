@@ -72,6 +72,18 @@ test('a name occurrence alone does not establish calls or safe deletion', t => {
   assert.doesNotMatch(result.stdout, /零调用|真源（有调用）/)
 })
 
+test('path-style SOURCE names stay whole and only identical paths collide', t => {
+  const run = fixture(t, {
+    'a.js': "// SOURCE: src/utils/date.js\nexport function a() { return 1 }",
+    'b.js': "// SOURCE: src/utils/number.js\nexport function b() { return 2 }",
+    'c.js': "// SOURCE: src/utils/date.js\nexport function c() { return 3 }"
+  })
+  const out = run(['.']).stdout
+  assert.match(out, /重复定义（2 个文件都有定义形态）: src\/utils\/date\.js/)
+  assert.doesNotMatch(out, /重复定义.*: src\b(?!\/)/)
+  assert.doesNotMatch(out, /重复定义.*number\.js/)
+})
+
 test('bounded review output preserves totals and allows full inspection', t => {
   const run = fixture(t, { 'db.js': Array.from({length: 7}, (_,i) => '// migration step ' + i).join('\n') })
   const brief = run(['.']).stdout

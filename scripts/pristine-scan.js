@@ -17,6 +17,7 @@
  */
 const fs = require('fs')
 const path = require('path')
+const { SOURCE_RE } = require('./source-marker')
 
 const RULES = [
   {
@@ -71,7 +72,6 @@ const RULES = [
 
 const COMMENTED_CODE_RE = /^\s*(?:\/\/|#|\/\*|\*)\s*(?:(?:const|let|var|function|async\s+function|class)\b|def\s+|if\s*\(|for\s*\(|while\s*\(|return\s+|import\s+|export\s+|require\s*\(|=>)/
 const DEF_RE = /^(?:export\s+)?(?:async\s+)?(?:function\s+([A-Za-z_$][\w$]*)|const\s+([A-Z_][A-Z0-9_]*)\s*=)|^module\.exports\.([A-Za-z_$][\w$]*)\s*=/
-const SOURCE_RE = /\/\/\s*SOURCE:\s*([A-Za-z_$][\w$.-]*)/
 const CODE_EXTS = new Set(['js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'py', 'rb', 'go', 'rs', 'java', 'c', 'cpp', 'h', 'hpp', 'cs', 'php', 'swift', 'kt', 'sh', 'bash', 'zsh', 'sql', 'vue', 'svelte'])
 const TEXT_EXTS = new Set([...CODE_EXTS, 'md', 'markdown', 'txt', 'json', 'yaml', 'yml', 'toml', 'ini', 'css', 'scss', 'less', 'html', 'htm'])
 const SKIP_DIR_RE = /(^|\/)(node_modules|dist|build|coverage|\.git|\.next|\.nuxt|\.output|\.cache|\.venv|venv|__pycache__|vendor|target)(\/|$)/
