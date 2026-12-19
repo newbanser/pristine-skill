@@ -90,7 +90,7 @@ function snapshot(root,dir) {
     }
   }
   if (dirty || Object.keys(known).length !== items.length) save(cache,next)
-  return {stamps,issues,scanned,skipped,fileByKey,texts}
+  return {stamps,issues,scanned,skipped,fileByKey,texts,paths}
 }
 
 // Cross-file verdicts (copy-paste blocks, drifted thresholds) only show up when comparing
@@ -147,6 +147,28 @@ function crossFindings(root, files, texts) {
   return [...picked.values()]
 }
 
+// Mid-turn gate: right after a file edit, report issues that edit introduced in that file.
+function runEdit(event,root,dir) {
+  try {
+    const input = event.tool_input || {}
+    const file = input.file_path
+    if (typeof file !== 'string' || !event.session_id) return {}
+    const rel = path.relative(root,file).split(path.sep).join('/')
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !checkable(rel)) return {}
+    const state = path.join(dir,hash([root,event.session_id]))
+    const start = read(state,null)
+    const base = new Set((start?.baseline || []).map(k=>k.split(':')[0]))
+    const {paths} = snapshot(root,dir)
+    const text = fs.readFileSync(path.join(root,rel),'utf8')
+    const labels = []
+    for (const [kind,line,id,hard] of facts(rel,text,paths).issues) {
+      if (!base.has(hash([rel,kind,id]))) labels.push(kind+' '+JSON.stringify(rel)+':'+line)
+    }
+    if (!labels.length) return {}
+    return {systemMessage:'纯净检查：'+labels.slice(0,3).join('、')+(labels.length>3?' 等 '+labels.length+' 项':'')+'。仅核实本次引入且有证据的问题。'}
+  } catch { return {} }
+}
+
 function status(root,dir=cacheDir()) {
   return read(path.join(dir,hash(root)+'.status'),{state:'未找到记录'})
 }
@@ -157,13 +179,18 @@ function record(root,dir,entry) {
 }
 function run(event,root,dir,completed) {
   const {hook_event_name:name,session_id:session} = event
-  if (!session || !['UserPromptSubmit','Stop'].includes(name)) return {}
+  if (!session || !['UserPromptSubmit','Stop','PostToolUse'].includes(name)) return {}
+  if (name === 'PostToolUse') return runEdit(event,root,dir)
   const state = path.join(dir,hash([root,session]))
   fs.mkdirSync(dir,{recursive:true,mode:0o700})
   const sessionKey = hash(session).slice(0,12)
   if (name === 'UserPromptSubmit') {
+    // WorkBuddy submits Stop feedback as another prompt within the same generation.
+    // Preserve the original baseline even if the retry leaves the fault untouched.
+    const generation = event.generation_id ? hash(event.generation_id) : undefined
+    if (generation && read(state,null)?.generation === generation) return {}
     const {stamps,issues} = snapshot(root,dir)
-    save(state,{stamps,baseline:[...issues.keys()]})
+    save(state,{generation,stamps,baseline:[...issues.keys()]})
     record(root,dir,{sessionKey,state:'已建立基线，等待收尾'})
     return {hookSpecificOutput:{hookEventName:name,additionalContext:reminder}}
   }

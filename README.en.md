@@ -18,7 +18,7 @@ Keep every iteration as clean as the first design.
 
 **Clarity. Simplicity. Economy. Objectivity. A willingness to challenge assumptions.**
 
-Agents that support [Agent Skills](https://agentskills.io/specification) can read Pristine’s guidelines. Project installers for Codex and Claude Code provide automatic reminders and checks once you enable the hooks.
+Agents that support [Agent Skills](https://agentskills.io/specification) can read Pristine’s guidelines. Project installers for Codex, Claude Code and WorkBuddy provide automatic reminders and checks once you enable the hooks.
 
 > Current version **v3.0** · See [CHANGELOG](CHANGELOG.md) for updates
 
@@ -79,7 +79,13 @@ node "/path/to/pristine/scripts/install.js" codex
 node "/path/to/pristine/scripts/install.js" claude
 ```
 
-Start the assistant from the project root and check `UserPromptSubmit` and `Stop` in `/hooks`. In Codex, review and trust both hooks. The installer configures only this project. The hooks remind the assistant of the principles and flag new issues for review before it finishes.
+**WorkBuddy**
+
+```sh
+node "/path/to/pristine/scripts/install.js" workbuddy
+```
+
+Start the assistant from the project root. In Codex or Claude Code, check `UserPromptSubmit` and `Stop` in `/hooks`. In Codex, review and trust both hooks. In WorkBuddy, start a new project conversation and verify the check below. The installer configures only this project. The hooks remind the assistant of the principles and flag new issues for review before it finishes.
 
 After the first response, check the timestamp and result of the latest review from the same repository.
 

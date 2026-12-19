@@ -29,7 +29,7 @@ function install(host) {
   data.hooks ??= {}
   if (typeof data.hooks !== 'object' || Array.isArray(data.hooks)) throw Error('hooks 配置格式无效')
   let changed = false
-  for (const name of ['UserPromptSubmit','Stop']) {
+  for (const name of ['UserPromptSubmit','PostToolUse','Stop']) {
     const groups = data.hooks[name] ??= []
     const commands = groups.flatMap(group => group.hooks.map(h=>h.command))
     if (commands.includes(command)) continue

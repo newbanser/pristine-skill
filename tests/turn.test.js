@@ -14,8 +14,8 @@ function fixture(t) {
   const git = (...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'})
   git('init','-q')
   const write = (file,text)=>fs.writeFileSync(path.join(root,file),text)
-  const event = (name,id='A',active=false)=>run({session_id:id,hook_event_name:name,stop_hook_active:active},root,path.join(tmp,'state'))
-  return {write,git,remove:file=>fs.unlinkSync(path.join(root,file)),receipt:()=>status(root,path.join(tmp,'state')),start:id=>event('UserPromptSubmit',id),stop:(id,active)=>event('Stop',id,active)}
+  const event = (name,id='A',active=false,generation)=>run({session_id:id,hook_event_name:name,stop_hook_active:active,generation_id:generation},root,path.join(tmp,'state'))
+  return {write,git,remove:file=>fs.unlinkSync(path.join(root,file)),receipt:()=>status(root,path.join(tmp,'state')),start:(id,generation)=>event('UserPromptSubmit',id,false,generation),stop:(id,active)=>event('Stop',id,active)}
 }
 
 test('existing invalid manifests, no edits, ignored files and non-conflicts stay silent', t=>{
@@ -94,13 +94,13 @@ test('copy-pasted block added to two files in one turn is caught at stop', t => 
   assert.match(result.reason, /重复代码/)
 })
 
-for (const host of ['codex','claude']) test(host+' setup preserves other hooks and checks changes from a subdirectory',t=>{
+for (const host of ['codex','claude','workbuddy']) test(host+' setup preserves other hooks and checks changes from a subdirectory',t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'pristine project '))
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
   const cwd=path.join(root,'app')
   fs.mkdirSync(cwd)
   execFileSync('git',['init','-q'],{cwd:root})
-  const file=path.join(root,host==='codex'?'.codex/hooks.json':'.claude/settings.json')
+  const file=path.join(root,host==='codex'?'.codex/hooks.json':'.'+host+'/settings.json')
   fs.mkdirSync(path.dirname(file))
   const existing={hooks:[{type:'command',command:'echo keep'}]}
   fs.writeFileSync(file,JSON.stringify({hooks:{Stop:[existing]}}))
@@ -120,6 +120,20 @@ for (const host of ['codex','claude']) test(host+' setup preserves other hooks a
   assert.equal(invoke('Stop').decision,'block')
   fs.writeFileSync(path.join(cwd,'package.json'),'{}')
   assert.deepEqual(invoke('Stop'),{})
+})
+
+test('PostToolUse reports a conflict introduced by the edit right away', t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(),'pristine-post-'))
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}))
+  const root = path.join(tmp,'repo'); fs.mkdirSync(root)
+  execFileSync('git',['init','-q'],{cwd:root})
+  const write = (file,text)=>fs.writeFileSync(path.join(root,file),text)
+  write('a.js','const x = 1')
+  const state = path.join(tmp,'state')
+  run({session_id:'P',hook_event_name:'UserPromptSubmit'},root,state)
+  write('a.js','<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs')
+  const out = run({session_id:'P',hook_event_name:'PostToolUse',tool_name:'Write',tool_input:{file_path:path.join(root,'a.js')}},root,state)
+  assert.match(out.systemMessage,/合并冲突 "a\.js":1/)
 })
 
 test('deleting a dependency checks its unchanged importer and records the retry', t=>{
@@ -195,4 +209,18 @@ test('one reminder across allowed repositories, outside cwd never scanned, proje
   const failed=send('UserPromptSubmit',[one,path.join(tmp,'absent')])
   assert.match(failed.systemMessage,/absent 检查未完成/)
   assert.match(failed.hookSpecificOutput.additionalContext,/纯净原则/)
+})
+
+test('WorkBuddy feedback in the same generation must not hide an unresolved issue',t=>{
+  const {start,stop,write,receipt} = fixture(t)
+  start('A','g1')
+  write('package.json','{')
+  assert.equal(stop().decision,'block')
+  start('A','g1')
+  assert.match(stop('A',true).systemMessage,/仍有 1 项/)
+  assert.equal(receipt().errors,1)
+  assert.equal(receipt().rechecked,true)
+  start('A','g2')
+  assert.deepEqual(stop(),{})
+  assert.equal(receipt().rechecked,false)
 })
