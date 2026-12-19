@@ -4,7 +4,7 @@ description: >
   Apply the First-Time Principle (纯净原则) when planning, implementing,
   refactoring, fixing bugs or reviewing changes. Verify assumptions, keep
   one source of truth, check for regressions and answer concisely.
-compatibility: CLI checks require Node.js and Git. Project hooks are available for Codex and Claude Code.
+compatibility: CLI checks require Node.js and Git. Project hooks are available for Codex, Claude Code and WorkBuddy.
 metadata:
   version: "3.0"
   aliases: "纯净原则, first-time"
@@ -45,7 +45,7 @@ metadata:
 
 ## 项目安装
 
-用户要求安装到当前 Git 项目时，按宿主执行 `node <Pristine目录>/scripts/install.js codex` 或 `claude`，核对两个 Hook 的启用状态。只复制 Skill 不会注册 Hook。信任由用户确认。日常使用无需口令。要确认是否运行，执行 `node <Pristine目录>/scripts/turn.js --status`，核对项目、时间、覆盖和复查记录。无记录或仅有基线时不得宣称已检查。
+用户要求安装到当前 Git 项目时，按宿主执行 `node <Pristine目录>/scripts/install.js codex`、`claude` 或 `workbuddy`，核对两个 Hook 的启用状态。只复制 Skill 不会注册 Hook。信任由用户确认。日常使用无需口令。要确认是否运行，执行 `node <Pristine目录>/scripts/turn.js --status`，核对项目、时间、覆盖和复查记录。无记录或仅有基线时不得宣称已检查。
 
 ## 触发词
 

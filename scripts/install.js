@@ -5,14 +5,15 @@ const { execFileSync } = require('node:child_process')
 const { snapshot, cacheDir } = require('./turn')
 
 function install(host) {
-  if (!['codex','claude'].includes(host)) throw Error('用法：node scripts/install.js codex|claude')
+  if (!['codex','claude','workbuddy'].includes(host)) throw Error('用法：node scripts/install.js codex|claude|workbuddy')
   const root = execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trimEnd()
   const codex = host === 'codex'
-  const base = codex ? '.agents' : '.claude'
+  const workbuddy = host === 'workbuddy'
+  const base = codex ? '.agents' : workbuddy ? '.workbuddy' : '.claude'
   const skill = base+'/skills/pristine'
-  const config = codex ? '.codex/hooks.json' : '.claude/settings.json'
-  const command = codex ? 'node "$(git rev-parse --show-toplevel)/'+skill+'/scripts/turn.js"' :
-    'node "$CLAUDE_PROJECT_DIR/'+skill+'/scripts/turn.js"'
+  const config = codex ? '.codex/hooks.json' : workbuddy ? '.workbuddy/settings.json' : '.claude/settings.json'
+  const command = host === 'claude' ? 'node "$CLAUDE_PROJECT_DIR/'+skill+'/scripts/turn.js"' :
+    'node "$(git rev-parse --show-toplevel)/'+skill+'/scripts/turn.js"'
   function target(rel) {
     let file = root
     for (const part of rel.split('/')) {
@@ -58,7 +59,9 @@ function install(host) {
   }
   fs.mkdirSync(cacheDir(),{recursive:true,mode:0o700})
   snapshot(root,cacheDir())
-  console.log('Pristine 已配置到 '+root+'。'+(codex ? '请在 /hooks 审阅并信任两个 Hook。' : '请重启项目会话并检查 /hooks。'))
+  const done = {codex:'请在 /hooks 审阅并信任两个 Hook。',claude:'请重启项目会话并检查 /hooks。',
+    workbuddy:'请新开一个 WorkBuddy 会话，确认系统提醒和 .workbuddy/settings.json 的 hooks 生效。'}
+  console.log('Pristine 已配置到 '+root+'。'+done[host])
 }
 
 try { install(process.argv[2]) }

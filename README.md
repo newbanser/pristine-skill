@@ -18,7 +18,7 @@
 
 **纯净、清晰、节约、客观、对抗。**
 
-支持 [Agent Skills](https://agentskills.io/specification) 的助手可读取纯净原则。自动提醒与收尾检查目前提供 Codex 和 Claude Code 项目安装器，需在宿主中启用 Hook。
+支持 [Agent Skills](https://agentskills.io/specification) 的助手可读取纯净原则。自动提醒与收尾检查目前提供 Codex、Claude Code 和 WorkBuddy 项目安装器，需在宿主中启用 Hook。
 
 > 当前版本 **v3.0** · 更新说明见 [CHANGELOG](CHANGELOG.md)
 
@@ -79,7 +79,13 @@ node "/path/to/pristine/scripts/install.js" codex
 node "/path/to/pristine/scripts/install.js" claude
 ```
 
-安装后从项目根目录启动助手，在 `/hooks` 中确认 `UserPromptSubmit` 和 `Stop` 已启用。Codex 还需审阅并信任这两个 Hook。安装仅对当前项目生效。助手收到请求时会得到提醒，收尾时会检查新增问题并按需复核。
+**WorkBuddy**
+
+```sh
+node "/path/to/pristine/scripts/install.js" workbuddy
+```
+
+安装后从项目根目录启动助手。Claude Code / Codex 在 `/hooks` 中确认 `UserPromptSubmit` 和 `Stop` 已启用，Codex 还需审阅并信任这两个 Hook；WorkBuddy 新开一个会话，确认请求前出现纯净原则的系统提醒。安装仅对当前项目生效。助手收到请求时会得到提醒，收尾时会检查新增问题并按需复核。
 
 首次对话结束后，在同一仓库查看最近一次检查的时间和结果。
 
