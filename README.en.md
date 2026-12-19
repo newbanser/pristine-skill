@@ -51,16 +51,6 @@ We started by guiding how AI works. Now we review what it produces. Our goal is 
 - **Independent judgment** means checking assumptions, weighing counterexamples and tracing bugs to their cause.
 - **Concise answers** lead with the conclusion and preserve important risks and uncertainties.
 
-## Evidence
-
-Nine prepared repo scenarios checking whether `--delta` catches what it should: **9/9 pass**.
-
-- Clean changes stay silent; pre-existing issues aren't re-reported
-- Patch signals, commented-out code, broken links, broken imports, duplicate sources all get flagged; merge conflicts block
-- Reviewed dead code isn't raised again
-
-Reproduce: `node --test tests/benchmark.test.js`
-
 ## Get started
 
 ### Automatic checks
