@@ -84,6 +84,13 @@ test('path-style SOURCE names stay whole and only identical paths collide', t =>
   assert.doesNotMatch(out, /重复定义.*number\.js/)
 })
 
+test('report separates paired evidence from weak keyword leads', t => {
+  const run = fixture(t, { 'a.js': '// hotfix applied\nlet x = 1' })
+  const out = run(['.']).stdout
+  assert.match(out, /线索（关键词，最弱）· patch-pile signals/)
+  assert.match(out, /分层：成对对比 0 · 引用证据不足 \d+ · SOURCE 重复定义 0 · 关键词线索 1/)
+})
+
 test('bounded review output preserves totals and allows full inspection', t => {
   const run = fixture(t, { 'db.js': Array.from({length: 7}, (_,i) => '// migration step ' + i).join('\n') })
   const brief = run(['.']).stdout

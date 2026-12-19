@@ -38,7 +38,7 @@ function install(host) {
     changed = true
   }
   const source = path.resolve(__dirname,'..')
-  const files = ['SKILL.md','LICENSE',...['install.js','turn.js','pristine-scan.js','delta.js','impact.js','source-marker.js',
+  const files = ['SKILL.md','LICENSE',...['install.js','turn.js','pristine-scan.js','delta.js','impact.js','source-marker.js','scan-rules.js',
     'contracts.js','source-map.js','memory-scan.js','package.json'].map(f=>'scripts/'+f)]
   const missing = []
   for (const rel of files) {

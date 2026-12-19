@@ -4,8 +4,9 @@ const os = require('node:os')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { execFileSync } = require('node:child_process')
-const { checkable, blockers, reviewLogic, relativeReferences, resolves } = require('./delta')
+const { checkable, blockers, reviewLogic, relativeReferences, resolves, inspect } = require('./delta')
 const { SOURCE_RE } = require('./source-marker')
+const { DEF_RE, COMMENTED_CODE_RE } = require('./scan-rules')
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const reminder = '纯净原则：核实真源，最小改动，自检后简答。'
 const cacheDir = () => path.join(os.tmpdir(),'pristine-'+(process.getuid?.() ?? hash(os.homedir())))
@@ -48,13 +49,14 @@ function snapshot(root,dir) {
     cwd:root,encoding:'utf8',timeout:2000,maxBuffer:16*1024*1024
   })
   const paths = new Set(list.split('\0').filter(Boolean).sort())
-  const items = [], next = {}, stamps = {}, issues = new Map(), sources = new Map()
+  const items = [], next = {}, stamps = {}, issues = new Map(), sources = new Map(), fileByKey = {}, texts = new Map()
   let scanned = 0, skipped = 0
   for (const file of paths) {
     const stat = fs.lstatSync(path.join(root,file),{throwIfNoEntry:false})
     if (!stat?.isFile()) { paths.delete(file); continue }
     if (!checkable(file)) continue
     const key = hash(file)
+    fileByKey[key] = file
     const stamp = hash([file,stat.ino,stat.size,stat.mtimeMs,stat.ctimeMs])
     stamps[key] = stamp
     if (stat.size > 2*1024*1024) { skipped++; continue }
@@ -67,7 +69,9 @@ function snapshot(root,dir) {
     if (!entry || (!entry.skipped && (entry.refs.some(k=>!names.has(k)) ||
         (entry.missing.some(k=>names.has(k)))))) {
       scanned++
-      entry = facts(file,fs.readFileSync(path.join(root,file),'utf8'),paths)
+      const text = fs.readFileSync(path.join(root,file),'utf8')
+      texts.set(file,text)
+      entry = facts(file,text,paths)
       dirty = true
     }
     next[stamp] = entry
@@ -86,7 +90,61 @@ function snapshot(root,dir) {
     }
   }
   if (dirty || Object.keys(known).length !== items.length) save(cache,next)
-  return {stamps,issues,scanned,skipped}
+  return {stamps,issues,scanned,skipped,fileByKey,texts}
+}
+
+// Cross-file verdicts (copy-paste blocks, drifted thresholds) only show up when comparing
+// files, so the end-of-turn gate runs delta's inspect over the tree but keeps only rows
+// that touch a file this session changed and only lines the diff actually added.
+const CROSS_KINDS = new Set(['同名常量异值', '判断边界不同', '同名定义', '相似业务条件', '重复代码'])
+function changedFilesBetween(before, stamps, fileByKey) {
+  const keys = new Set([...Object.keys(before), ...Object.keys(stamps)])
+  const changed = [...keys].filter(k => before[k] !== stamps[k])
+  return { count: changed.length, files: changed.map(k => fileByKey[k]).filter(Boolean) }
+}
+function addedLineMap(root, files) {
+  try {
+    const out = execFileSync('git', ['diff', '-U0', '--no-color', '--', ...files],
+      { cwd: root, encoding: 'utf8', timeout: 2000, maxBuffer: 8 * 1024 * 1024 })
+    const map = new Map()
+    let file = null
+    for (const line of out.split('\n')) {
+      if (line.startsWith('+++ b/')) { file = line.slice(6); map.set(file, new Set()); continue }
+      const m = file && line.match(/^@@ -[^ ]+ \+(\d+)(?:,(\d+))? @@/)
+      if (!m) continue
+      const start = Number(m[1]), count = m[2] === undefined ? 1 : Number(m[2])
+      for (let n = start; n < start + count; n++) map.get(file).add(n)
+    }
+    return map
+  } catch { return null }
+}
+function crossFindings(root, files, texts) {
+  if (!files.length) return []
+  const list = execFileSync('git', ['ls-files', '-coz', '--exclude-standard'],
+    { cwd: root, encoding: 'utf8', timeout: 2000, maxBuffer: 16 * 1024 * 1024 }).split('\0').filter(Boolean)
+  const paths = new Set(list), seen = new Map()
+  for (const file of files) {
+    if (!checkable(file)) continue
+    let text = texts.get(file)
+    if (text === undefined) {
+      try {
+        const stat = fs.lstatSync(path.join(root, file))
+        if (!stat.isFile() || stat.size > 2 * 1024 * 1024) continue
+        text = fs.readFileSync(path.join(root, file), 'utf8')
+      } catch { continue }
+    }
+    seen.set(file, text)
+  }
+  const found = inspect({ paths, files: seen }, { RULES: [], DEF_RE, COMMENTED_CODE_RE })
+  const changed = new Set(files), lines = addedLineMap(root, files), picked = new Map()
+  for (const f of found.values()) {
+    if (!CROSS_KINDS.has(f.kind)) continue
+    if (!changed.has(f.file) && !files.some(p => f.detail.includes(p + ':'))) continue
+    const touched = lines?.get(f.file)
+    if (touched && !touched.has(f.line)) continue
+    picked.set(f.id, { hard: false, label: f.kind + ' ' + JSON.stringify(f.file) + ':' + f.line + ' ' + f.detail })
+  }
+  return [...picked.values()]
 }
 
 function status(root,dir=cacheDir()) {
@@ -114,11 +172,12 @@ function run(event,root,dir,completed) {
     record(root,dir,{sessionKey,state:'未完成：缺少基线'})
     return {}
   }
-  const {stamps,issues,scanned,skipped} = snapshot(root,dir)
-  const keys = new Set([...Object.keys(start.stamps),...Object.keys(stamps)])
-  const changed = [...keys].filter(k=>start.stamps[k]!==stamps[k]).length
+  const {stamps,issues,scanned,skipped,fileByKey,texts} = snapshot(root,dir)
+  const deltaFiles = changedFilesBetween(start.stamps, stamps, fileByKey)
+  const changed = deltaFiles.count
   const previous = new Set(start.baseline)
   const added = [...issues].filter(([key])=>!previous.has(key)).map(([,item])=>item)
+    .concat(crossFindings(root, deltaFiles.files, texts))
   const errors = added.filter(i=>i.hard).length
   const retry = added.length && !start.retried && !event.stop_hook_active
   record(root,dir,{sessionKey,changed,scanned,skipped,errors,review:added.length-errors,

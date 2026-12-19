@@ -70,8 +70,7 @@ const RULES = [
   },
 ]
 
-const COMMENTED_CODE_RE = /^\s*(?:\/\/|#|\/\*|\*)\s*(?:(?:const|let|var|function|async\s+function|class)\b|def\s+|if\s*\(|for\s*\(|while\s*\(|return\s+|import\s+|export\s+|require\s*\(|=>)/
-const DEF_RE = /^(?:export\s+)?(?:async\s+)?(?:function\s+([A-Za-z_$][\w$]*)|const\s+([A-Z_][A-Z0-9_]*)\s*=)|^module\.exports\.([A-Za-z_$][\w$]*)\s*=/
+const { DEF_RE, COMMENTED_CODE_RE } = require('./scan-rules')
 const CODE_EXTS = new Set(['js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'py', 'rb', 'go', 'rs', 'java', 'c', 'cpp', 'h', 'hpp', 'cs', 'php', 'swift', 'kt', 'sh', 'bash', 'zsh', 'sql', 'vue', 'svelte'])
 const TEXT_EXTS = new Set([...CODE_EXTS, 'md', 'markdown', 'txt', 'json', 'yaml', 'yml', 'toml', 'ini', 'css', 'scss', 'less', 'html', 'htm'])
 const SKIP_DIR_RE = /(^|\/)(node_modules|dist|build|coverage|\.git|\.next|\.nuxt|\.output|\.cache|\.venv|venv|__pycache__|vendor|target)(\/|$)/
@@ -222,24 +221,12 @@ function preview(list) {
 function report(hits, defs, fileLines, targets) {
   console.log('pristine-scan — adversarial residue scan')
   console.log(`targets: ${targets.join(', ')}`)
-  for (const rule of RULES) {
-    const list = hits.filter(h => h.law === rule.law)
-    if (list.length === 0) continue
-    console.log(`\n── 待复核 · ${rule.title}（${list.length}）`)
-    console.log(`   ${rule.why}`)
-    const visible = preview(list)
-    if (visible.length < list.length) console.log('   涉及 ' + new Set(list.map(h => h.file)).size + ' 个文件，选列 5 项，PRISTINE_ALL=1 展开。')
-    for (const h of visible) {
-      const t = h.text.length > 110 ? h.text.slice(0, 107) + '…' : h.text
-      console.log(`   ${h.file}:${h.line}  ${t}`)
-    }
-  }
   let logicCount = 0
   const predicates = new Map()
   const { reviewLogic } = require('./delta')
   for (const [file, lines] of Object.entries(fileLines)) {
     reviewLogic(lines.join('\n'), file, (kind, at, detail) => {
-      if (!logicCount++) console.log('\n── 设计复核')
+      if (!logicCount++) console.log('\n── 成对对比 · 设计复核（两条声明互相矛盾，最接近定论）')
       console.log('   '+kind+' '+file+':'+at.line+' '+detail)
     }, predicates)
   }
@@ -262,7 +249,21 @@ function report(hits, defs, fileLines, targets) {
   } else {
     for (const s of sources) console.log(`   ${s.file}:${s.line}  ${s.kind}: ${s.name}`)
   }
-  console.log(`\n${hits.length + noCall.length + dups.length + logicCount} 项候选，仅供复核。静态扫描无法确认运行时调用或业务意图。`)
+  // 关键词命中量大且弱，放在成对对比之后，默认只给 5 条预览
+  for (const rule of RULES) {
+    const list = hits.filter(h => h.law === rule.law)
+    if (list.length === 0) continue
+    console.log(`\n── 线索（关键词，最弱）· ${rule.title}（${list.length}）`)
+    console.log(`   ${rule.why}`)
+    const visible = preview(list)
+    if (visible.length < list.length) console.log('   涉及 ' + new Set(list.map(h => h.file)).size + ' 个文件，选列 5 项，PRISTINE_ALL=1 展开。')
+    for (const h of visible) {
+      const t = h.text.length > 110 ? h.text.slice(0, 107) + '…' : h.text
+      console.log(`   ${h.file}:${h.line}  ${t}`)
+    }
+  }
+  console.log(`\n${hits.length + noCall.length + dups.length + logicCount} 项候选，全部待复核，不代表要改代码。`)
+  console.log(`   分层：成对对比 ${logicCount} · 引用证据不足 ${noCall.length} · SOURCE 重复定义 ${dups.length} · 关键词线索 ${hits.length}（最弱，先核实再动）`)
 }
 
 const SELFTEST = [

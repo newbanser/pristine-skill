@@ -75,6 +75,25 @@ test('warm conversations never read unchanged source, even with a pre-existing f
   assert.deepEqual(reads,['a.ts'])
 })
 
+test('copy-pasted block added to two files in one turn is caught at stop', t => {
+  const {start,stop,write} = fixture(t)
+  write('a.js','const x = 1')
+  start()
+  const block = [
+    'function batchImport(list, mode) { const out = []',
+    '  for (const item of list) { if (item.mode === mode && item.ready) out.push(item) }',
+    '  return out.filter(x => x.id !== undefined && x.name && x.total >= 0) }',
+    'function batchExport(list, mode) { const out = []',
+    '  for (const item of list) { if (item.mode !== mode && item.ready) out.push(item) }',
+    '  return out.filter(x => x.id !== undefined && x.name && x.total >= 0) }'
+  ].join('\n')
+  write('a.js', block)
+  write('b.js', block)
+  const result = stop()
+  assert.equal(result.decision, 'block')
+  assert.match(result.reason, /重复代码/)
+})
+
 for (const host of ['codex','claude']) test(host+' setup preserves other hooks and checks changes from a subdirectory',t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'pristine project '))
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
